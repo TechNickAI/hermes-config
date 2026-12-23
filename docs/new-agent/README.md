@@ -17,6 +17,8 @@ The new agent teaches its own owner.
 
 ## Doing it
 
+Copy the [checklist](checklist.md) for each person.
+
 1. **Create the bot** with Telegram's @BotFather and save its token to a `0600` file.
    Then open the BotFather mini app, choose the bot, and under Bot Settings, Threads
    Settings, turn on Threaded Mode. The chat menu does not have this switch, and only

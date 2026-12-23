@@ -1,5 +1,6 @@
 """The per-person spec refuses the mistakes that break a build or mix two people up."""
 
+import dataclasses
 import importlib.util
 import pathlib
 import sys
@@ -111,5 +112,18 @@ def test_two_people_on_one_host(tmp_path):
 ])
 def test_two_people_cannot_share_identity(tmp_path, change, expected):
     pair = [spec.load(write(tmp_path, "one")), spec.load(write(tmp_path, "two", **change))]
+    with pytest.raises(spec.SpecError, match=expected):
+        spec.check_together(pair)
+
+
+@pytest.mark.parametrize("change, expected", [
+    ({"slot": 0}, "slot"),
+    ({"slot": 1, "slug": "one"}, "slug"),
+    ({"slot": 1, "token": "token-one"}, "bot token"),
+    ({"slot": 1, "key": "key-one"}, "model key"),
+])
+def test_agents_with_the_same_display_name_still_cannot_share_identity(tmp_path, change, expected):
+    pair = [spec.load(write(tmp_path, "one")), spec.load(write(tmp_path, "two", **change))]
+    pair = [dataclasses.replace(one, agent_name="Scout") for one in pair]
     with pytest.raises(spec.SpecError, match=expected):
         spec.check_together(pair)

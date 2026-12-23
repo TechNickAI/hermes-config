@@ -185,20 +185,20 @@ def load(path: str | pathlib.Path) -> Spec:
 def check_together(specs: list[Spec]) -> None:
     """Agents on one host need their own user, slot and bot, and must agree on the hostname."""
     problems = []
-    seen: dict[tuple, str] = {}
-    tokens: dict[str, str] = {}
-    keys: dict[str, str] = {}
+    seen: dict[tuple, Spec] = {}
     hostnames: dict[str, str] = {}
     for spec in specs:
-        for field, value in (("slug", spec.slug), ("slot", spec.slot)):
-            other = seen.setdefault((spec.host_alias, field, value), spec.agent_name)
-            if other != spec.agent_name:
-                problems.append(f"{other} and {spec.agent_name} share {field} {value} on {spec.host_alias}")
+        claims = (
+            (f"slug {spec.slug} on {spec.host_alias}", (spec.host_alias, "slug", spec.slug)),
+            (f"slot {spec.slot} on {spec.host_alias}", (spec.host_alias, "slot", spec.slot)),
+            ("the same bot token", ("token", spec.bot_token_file.read_text().strip())),
+            ("the same model key", ("key", spec.model_key_file.read_text().strip())),
+        )
+        for label, claim in claims:
+            other = seen.setdefault(claim, spec)
+            if other is not spec:  # display names can repeat, so they cannot tell agents apart
+                problems.append(f"{other.agent_name} ({other.slug}) and {spec.agent_name} ({spec.slug}) share {label}")
         if hostnames.setdefault(spec.host_alias, spec.hostname) != spec.hostname:
             problems.append(f"{spec.host_alias} has two different hostnames")
-        for label, table, file in (("bot token", tokens, spec.bot_token_file), ("model key", keys, spec.model_key_file)):
-            other = table.setdefault(file.read_text().strip(), spec.agent_name)
-            if other != spec.agent_name:
-                problems.append(f"{other} and {spec.agent_name} use the same {label}")
     if problems:
         raise SpecError(problems)
