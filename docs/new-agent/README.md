@@ -56,6 +56,7 @@ backup_env_file = "example.backup"
 daily_limit_usd = 5
 
 [host]
+kind = "linux"                # "mac" for the owner's own Mac, see below
 ssh_alias = "example-host"
 hostname = "agent.example.com"
 slot = 0                      # different for each agent on the same server
@@ -70,17 +71,39 @@ google = false
 avatar_link = ""
 ```
 
+### On the owner's own Mac
+
+Use `kind = "mac"` and leave out `hostname`. It needs Apple silicon, and the agent runs
+in the owner's own account so that it can help with their files. Do this one together:
+
+1. The owner signs in on the Mac's own screen and stays signed in.
+2. In System Settings, General, Sharing, turn on Remote Login for that account only, and
+   add your SSH key. If you will help from elsewhere later, set up a private network
+   such as Tailscale instead of opening a port on their router.
+3. Run the same four commands. `host` asks for the Mac password once. It installs Chrome
+   and Apple's command line tools if they are missing, and stops the Mac from sleeping.
+4. Restart the Mac, let the owner sign in, and run `check` again.
+5. Before you leave, have the owner ask about a file on their Desktop. macOS shows a
+   question on the Mac's screen that calls the agent "osascript". They click Allow. An
+   unanswered question can count as a no, and macOS does not ask again. To change it,
+   use System Settings, Privacy & Security, Files & Folders.
+
+The agent's browser is a second Chrome with its own sign-ins, and its window opens on
+the Mac's screen. With FileVault on, someone must sign in after a power cut before the
+agent is back. The builder refuses to touch a Hermes it did not install.
+
 `build` can be run again. It keeps the agent's memory, `SOUL.md`, `config.yaml` and
 sign-ins, and restarts the agent only when a key changed.
 
 ## Decisions, and why
 
-- **Every agent has its own Linux user**, even when it is alone on a host. Two people
-  can then share a server while their files, browser logins, memory and backups stay
-  separate. Hermes profiles under one user do not give that separation, because each
-  agent can run shell commands as that user.
+- **On a server, every agent has its own Linux user**, even when it is alone there. Two
+  people can then share a server while their files, browser logins, memory and backups
+  stay separate. Hermes profiles under one user do not give that separation, because
+  each agent can run shell commands as that user.
 - **The operator can still read everything.** Root access makes that true on any hosted
-  setup. The agent tells its owner so during the first conversation.
+  setup, and on a Mac the operator holds the backups. The agent tells its owner so
+  during the first conversation.
 - **Each agent has its own model key with a daily limit.** Shared keys hide who spent
   what, and revoking one breaks everybody.
 - **No shared provider keys by default.** An agent will use any key it can find, so the
