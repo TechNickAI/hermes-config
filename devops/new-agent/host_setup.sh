@@ -8,7 +8,7 @@ HOST_NAME="${1:?short hostname}"
 ZONE="${2:?timezone}"
 SWAP_GB="${3:-4}"
 [ "$(id -u)" = 0 ] || { echo "run as root" >&2; exit 1; }
-export DEBIAN_FRONTEND=noninteractive
+export DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1
 step() { echo "== $*"; }
 
 step "name and clock"
@@ -77,6 +77,11 @@ sed -i 's/^HOME_MODE.*/HOME_MODE 0700/' /etc/login.defs
 grep -q '^HOME_MODE' /etc/login.defs || echo 'HOME_MODE 0700' >> /etc/login.defs
 
 step "browser image"
-docker pull -q lscr.io/linuxserver/chromium:latest
+# The registry rate-limits now and then, and a retry shortly after works.
+for attempt in 1 2 3 4 5; do
+  docker pull -q lscr.io/linuxserver/chromium:latest && break
+  [ "$attempt" = 5 ] && { echo "could not download the browser image" >&2; exit 1; }
+  sleep $((attempt * 10))
+done
 
 echo "HOST_READY"

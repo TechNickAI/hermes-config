@@ -41,6 +41,7 @@ class Spec:
     slot: int  # position on a shared host; decides the ports
     bot_token_file: pathlib.Path
     model_key_file: pathlib.Path
+    search_key_file: pathlib.Path  # memory search only; some routers cannot meter it against a limit
     backup_env_file: pathlib.Path  # S3 bucket and keys limited to this agent's folder
     daily_limit_usd: float
     operator_name: str
@@ -167,6 +168,7 @@ def load(path: str | pathlib.Path) -> Spec:
         slot=slot,
         bot_token_file=_secret_file(agent.get("bot_token_file"), "agent.bot_token_file", path.parent, problems),
         model_key_file=_secret_file(agent.get("model_key_file"), "agent.model_key_file", path.parent, problems),
+        search_key_file=_secret_file(agent.get("search_key_file"), "agent.search_key_file", path.parent, problems),
         backup_env_file=_secret_file(agent.get("backup_env_file"), "agent.backup_env_file", path.parent, problems),
         daily_limit_usd=float(limit),
         operator_name=text_field(operator, "name", "operator.name"),

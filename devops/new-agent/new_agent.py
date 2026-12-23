@@ -7,7 +7,8 @@
     new_agent.py check SPEC
 
 The overlay is a private directory outside this repo, shared by every agent you build:
-    overlay.toml   repo, ref, extras, model_key_env
+    overlay.toml   repo, ref, extras, and the variable names for this agent's own keys:
+                   model_key_env (chat) and search_key_env (memory search)
     config.yaml    base Hermes config, without ids or keys
     shared.env     values a spec may ask for by name in services.shared_env
     preamble.md    optional text placed above every SOUL.md
@@ -56,16 +57,20 @@ def render_config(base: dict, spec: specs.Spec) -> dict:
     }
     home = {"platform": "telegram", "chat_id": owner, "name": f"{spec.owner_name} and {spec.agent_name}"}
     config["platforms"] = {**base.get("platforms", {}), "telegram": {"enabled": True, "home_channel": home}}
+    plugins = base.get("plugins", {})
+    ours = [folder.name for folder in sorted((HERE / "plugins").iterdir()) if folder.is_dir()]
+    config["plugins"] = {**plugins, "enabled": list(dict.fromkeys([*plugins.get("enabled", []), *ours]))}
     return config
 
 
-def render_env(spec: specs.Spec, model_key_env: str, shared: dict[str, str]) -> dict[str, str]:
+def render_env(spec: specs.Spec, settings: dict, shared: dict[str, str]) -> dict[str, str]:
     missing = [name for name in spec.shared_env if name not in shared]
     if missing:
         raise SystemExit(f"shared.env has no value for: {', '.join(missing)}")
     return {
         **{name: shared[name] for name in spec.shared_env},
-        model_key_env: spec.model_key_file.read_text().strip(),
+        **dict.fromkeys(settings["model_key_env"], spec.model_key_file.read_text().strip()),
+        **dict.fromkeys(settings["search_key_env"], spec.search_key_file.read_text().strip()),
         "TELEGRAM_BOT_TOKEN": spec.bot_token_file.read_text().strip(),
         "TELEGRAM_ALLOWED_USERS": f"{spec.owner_telegram_id},{spec.operator_telegram_id}",
         "TELEGRAM_HOME_CHANNEL": str(spec.owner_telegram_id),
@@ -95,7 +100,7 @@ def stage(spec: specs.Spec, overlay: pathlib.Path, out: pathlib.Path, restic_pas
     (out / "build.env").write_text("".join(f"{k}={shlex.quote(str(v))}\n" for k, v in build.items()))
     base = yaml.safe_load((overlay / "config.yaml").read_text())
     (out / "config.yaml").write_text(yaml.safe_dump(render_config(base, spec), sort_keys=False, allow_unicode=True))
-    env = render_env(spec, settings["model_key_env"], read_env(overlay / "shared.env"))
+    env = render_env(spec, settings, read_env(overlay / "shared.env"))
     (out / "hermes.env").write_text("".join(f"{k}={v}\n" for k, v in env.items()))
     preamble = overlay / "preamble.md"
     soul = (HERE / "SOUL.template.md").read_text().format(**vars(spec))
@@ -105,6 +110,7 @@ def stage(spec: specs.Spec, overlay: pathlib.Path, out: pathlib.Path, restic_pas
     shutil.copy(HERE / "agent_setup.sh", out / "agent_setup.sh")
     for kind in ("skills", "plugins", "backup"):
         shutil.copytree(overlay / kind, out / kind, ignore=IGNORE)
+    shutil.copytree(HERE / "plugins", out / "plugins", ignore=IGNORE, dirs_exist_ok=True)
     shutil.copytree(REPO_ROOT / "skills/getting-started", out / "skills/getting-started", dirs_exist_ok=True)
     (out / "backup/restic-password").write_text(restic_password)
     conf = spec.backup_env_file.read_text().rstrip() + (

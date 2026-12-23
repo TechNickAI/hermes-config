@@ -3,6 +3,7 @@
 import importlib.util
 import pathlib
 import sys
+import types
 
 import pytest
 
@@ -23,7 +24,7 @@ def overlay(tmp_path):
         (root / kind).mkdir(parents=True)
     (root / "skills/example/.usage.json").write_text("{}")
     (root / "overlay.toml").write_text(
-        'repo = "https://example.com/agent.git"\nref = "v1"\nextras = "all"\nmodel_key_env = "MODEL_KEY"\n')
+        'repo = "https://example.com/agent.git"\nref = "v1"\nextras = "all"\nmodel_key_env = ["MODEL_KEY"]\nsearch_key_env = ["EMBED_KEY", "RERANK_KEY"]\n')
     (root / "shared.env").write_text("SEARCH_KEY=search\nPRIVATE_KEY=never\n")
     (root / "config.yaml").write_text(yaml.safe_dump({
         "model": {"default": "chat"},
@@ -56,6 +57,7 @@ def test_only_named_shared_values_are_copied(tmp_path, overlay):
     out = staged(tmp_path, overlay, extra='[services]\nshared_env = ["SEARCH_KEY"]')
     env = new_agent.read_env(out / "hermes.env")
     assert env["SEARCH_KEY"] == "search" and env["MODEL_KEY"] == "key-one"
+    assert env["EMBED_KEY"] == env["RERANK_KEY"] == "search-one"
     assert "PRIVATE_KEY" not in env
 
 
@@ -70,6 +72,22 @@ def test_identity_and_first_run_skill_are_included(tmp_path, overlay):
     assert "Example Owner" in soul and "{" not in soul
     assert (out / "skills/getting-started/SKILL.md").exists()
     assert not (out / "skills/example/.usage.json").exists()
+
+
+def test_start_button_becomes_a_hello_only_in_a_private_telegram_chat(tmp_path, overlay):
+    out = staged(tmp_path, overlay)
+    assert "start-hello" in yaml.safe_load((out / "config.yaml").read_text())["plugins"]["enabled"]
+    module = importlib.util.spec_from_file_location("start_hello", out / "plugins/start-hello/__init__.py")
+    plugin = importlib.util.module_from_spec(module)
+    module.loader.exec_module(plugin)
+
+    def send(text, chat_type="dm", platform="telegram"):
+        source = types.SimpleNamespace(platform=platform, chat_type=chat_type)
+        return plugin.on_message(event=types.SimpleNamespace(source=source, text=text))
+
+    assert send("/start")["action"] == "rewrite"
+    assert send("/start@some_bot invite")["action"] == "rewrite"
+    assert [send("hello"), send("/startle"), send(None), send("/start", "group"), send("/start", platform="slack")] == [None] * 5
 
 
 def test_restic_password_is_kept_and_reused(tmp_path):

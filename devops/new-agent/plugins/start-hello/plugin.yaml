@@ -1,0 +1,8 @@
+name: start-hello
+version: 1.0.0
+manifest_version: 2
+api_version: 1
+description: Answers when a new owner taps Start in Telegram, which Hermes otherwise ignores.
+license: MIT
+provides_hooks:
+  - pre_gateway_dispatch

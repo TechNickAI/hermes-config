@@ -21,7 +21,8 @@ you, and you know how they like to be helped. Everything else can wait for anoth
 
 Read `$HERMES_HOME/onboarding/progress.md` if it exists. It lists each step as `todo`,
 `done` or `skipped`, with a short note. Resume at the first `todo`. If the file is
-missing, create it with the steps below, all `todo`. Update it after every step.
+missing, create it with the steps below, all `todo`. Mark a step `done` only after its
+"Done when" line has come true, never in the same go as the action it depends on.
 
 Read `$HERMES_HOME/onboarding/host.md` for the facts of this installation: the owner's
 name, the browser link, who runs the server, and which services are ready. Offer only
@@ -66,9 +67,12 @@ not want stored, and never store passwords or account numbers.
 Your own character lives in `$HERMES_HOME/SOUL.md`. Draft changes to its personality
 section only: your name, voice and boundaries. Show the draft in chat, and write it after
 they say yes. Copy the old file to `SOUL.md.bak` first, and leave every other section as
-it was. Tell them the new voice starts with their next new conversation.
+it was. Hermes asks for approval before this file changes, so warn them first: "You'll see
+a safety check with an Allow Once button. That's me saving what you just approved." Then
+read the file back. If the button was missed or denied, the file has not changed: say so
+and offer to try again. Tell them the new voice starts with their next new conversation.
 
-Done when they have corrected or approved what you wrote.
+Done when they have approved the draft and you have read it back from the file.
 
 ### 3. One real task
 

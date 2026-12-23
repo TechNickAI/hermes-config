@@ -46,6 +46,13 @@ report("gateway is running", "ActiveState=active" in unit, unit)
 logs = "".join(p.read_text(errors="replace") for p in (HH / "logs").glob("*.log")) if (HH / "logs").is_dir() else ""
 report("gateway reached Telegram", "Connected to Telegram" in logs, "no 'Connected to Telegram' in the logs")
 
+# Twice on purpose: a spending limit can accept the first call and refuse everything after it.
+for attempt in ("answers a message", "still answers a second one"):
+    answer = run("env", f"HOME={HOME}", f"HERMES_HOME={HH}", str(HOME / ".local/bin/hermes"), "-z",
+                 "Reply with only the word ready.", user=SLUG, timeout=240)
+    report(attempt, answer.returncode == 0 and answer.stdout.strip().strip(".").lower() == "ready",
+           answer.stdout[-200:] + answer.stderr[-200:])
+
 report("home folder is private", stat.S_IMODE(HOME.stat().st_mode) == 0o700)
 report("secrets are private", stat.S_IMODE((HH / ".env").stat().st_mode) == 0o600)
 report("another user cannot read the home folder", run("ls", str(HH), user="nobody").returncode != 0)

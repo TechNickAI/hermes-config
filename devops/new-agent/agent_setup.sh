@@ -11,6 +11,8 @@
 set -euo pipefail
 
 STAGE="${1:?stage directory}"
+cd / # the caller's folder may be unreadable to the agent's user
+umask 022 # the caller may be stricter; anything private below sets its own mode
 [ "$(id -u)" = 0 ] || { echo "run as root" >&2; exit 1; }
 # shellcheck source=/dev/null
 . "$STAGE/build.env"
@@ -49,26 +51,42 @@ if [ ! -f "$CODE/install-stamp.json" ]; then
     > "$STAGE/install-stamp.json"
   put 644 "$STAGE/install-stamp.json" "$CODE/install-stamp.json"
 fi
+# Install from the release's lockfile. It carries version overrides that a plain
+# "uv pip install" ignores, and it gives every agent the same packages.
 if [ ! -x "$CODE/venv/bin/python" ]; then
   as_agent uv venv -q --python 3.14.7 "$CODE/venv"
 fi
-as_agent uv pip install -q --python "$CODE/venv/bin/python" -e "${CODE}[${EXTRAS}]" pyyaml
+IFS=, read -ra WANTED <<< "$EXTRAS"
+EXTRA_FLAGS=()
+for extra in "${WANTED[@]}"; do EXTRA_FLAGS+=(--extra "$extra"); done
+as_agent UV_PROJECT_ENVIRONMENT="$CODE/venv" uv sync -q --frozen --inexact --python 3.14.7 --project "$CODE" "${EXTRA_FLAGS[@]}"
+as_agent uv pip install -q --python "$CODE/venv/bin/python" pyyaml
 printf '#!/bin/sh\nexec %s/venv/bin/python %s/hermes "$@"\n' "$CODE" "$CODE" > "$STAGE/hermes"
 put 755 "$STAGE/hermes" "$HOME_DIR/.local/bin/hermes"
 
 step "identity and settings"
+# The gateway reads .env only when it starts. Its own token is random on every build,
+# so keep the old one and restart only for a real change.
+if [ -f "$HH/.env" ]; then
+  OLD_TOKEN="$(grep '^HERMES_GATEWAY_TOKEN=' "$HH/.env" || true)"
+  [ -z "$OLD_TOKEN" ] || { grep -v '^HERMES_GATEWAY_TOKEN=' "$STAGE/hermes.env"; echo "$OLD_TOKEN"; } > "$STAGE/kept.env"
+  [ ! -s "$STAGE/kept.env" ] || mv "$STAGE/kept.env" "$STAGE/hermes.env"
+fi
+ENV_CHANGED=no
+cmp -s "$STAGE/hermes.env" "$HH/.env" || ENV_CHANGED=yes
 put 600 "$STAGE/hermes.env" "$HH/.env"
 put_once 600 "$STAGE/config.yaml" "$HH/config.yaml"
 put_once 600 "$STAGE/SOUL.md" "$HH/SOUL.md"
 put 600 "$STAGE/host.md" "$HH/onboarding/host.md"
 for kind in skills plugins; do
   [ -d "$STAGE/$kind" ] || continue
-  cp -Rn "$STAGE/$kind/." "$HH/$kind/"
+  cp -R --update=none "$STAGE/$kind/." "$HH/$kind/"
   chown -R "$SLUG:$SLUG" "$HH/$kind"
 done
 
 step "browser"
 BROWSER="/srv/agents/$SLUG"
+install -d -m 755 /srv/agents # the agent must be able to pass through to its own folder
 mkdir -p "$BROWSER/init" "$BROWSER/services" "$BROWSER/profile"
 chown "$SLUG:$SLUG" "$BROWSER" "$BROWSER/profile"
 chmod 700 "$BROWSER"
@@ -88,7 +106,7 @@ docker network inspect "agent-$SLUG" >/dev/null 2>&1 \
 step "firewall: only this agent reaches its own browser"
 # A port on 127.0.0.1 is open to every user on the machine, so separate Linux users are
 # not enough. Root covers docker's own proxy. Caddy needs the screen, never the controls.
-mkdir -p /etc/agents/firewall
+install -d -m 700 /etc/agents /etc/agents/firewall
 CADDY_UID="$(id -u caddy)"
 TABLE="agent_${SLUG//-/_}"
 cat > "/etc/agents/firewall/$SLUG.nft" <<EOF
@@ -134,7 +152,9 @@ if ! docker inspect "browser-$SLUG" >/dev/null 2>&1; then
 fi
 
 step "browser link"
-mkdir -p /etc/caddy/agents
+# Caddy must be able to list this folder. If it cannot, the import below matches nothing
+# and every browser link is a 404, with no error anywhere.
+install -d -m 755 /etc/caddy/agents
 KEY_FILE="/etc/agents/$SLUG.browser-key"
 [ -s "$KEY_FILE" ] || (umask 077; openssl rand -hex 24 > "$KEY_FILE")
 KEY="$(cat "$KEY_FILE")"
@@ -163,6 +183,8 @@ $HOSTNAME {
 EOF
 chown root:caddy "/etc/caddy/agents/$SLUG.caddy"
 chmod 640 "/etc/caddy/agents/$SLUG.caddy"
+runuser -u caddy -- test -r "/etc/caddy/agents/$SLUG.caddy" \
+  || { echo "caddy cannot read its route for $SLUG" >&2; exit 1; }
 caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile >/dev/null 2>&1 \
   || { echo "caddy rejected the config" >&2; exit 1; }
 systemctl reload caddy
@@ -234,6 +256,7 @@ for file in "$STAGE"/backup/*; do
   put "$mode" "$file" "$HH/backup/$(basename "$file")"
 done
 as_agent systemctl --user daemon-reload
+[ "$ENV_CHANGED" = no ] || as_agent systemctl --user try-restart hermes-gateway.service
 as_agent systemctl --user enable -q --now tab-reaper.timer agent-backup.timer hermes-gateway.service
 
 echo "AGENT_INSTALLED $SLUG"

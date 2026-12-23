@@ -16,10 +16,10 @@ _module.loader.exec_module(spec)
 def write(tmp_path, name="one", **changes):
     values = {
         "slug": name, "agent": name.title(), "tz": "America/Chicago", "telegram": "1001", "slot": 0,
-        "token": f"token-{name}", "key": f"key-{name}", "backup": f"S3_BUCKET=example-{name}", "mode": 0o600, "extra": "", "host": "box",
+        "token": f"token-{name}", "key": f"key-{name}", "search": f"search-{name}", "backup": f"S3_BUCKET=example-{name}", "mode": 0o600, "extra": "", "host": "box",
         "hostname": "home.example.com", "limit": "5",
     } | changes
-    for kind in ("token", "key", "backup"):
+    for kind in ("token", "key", "search", "backup"):
         file = tmp_path / f"{name}.{kind}"
         file.write_text(values[kind])
         file.chmod(values["mode"])
@@ -35,6 +35,7 @@ name = "{values['agent']}"
 role = "personal assistant"
 bot_token_file = "{name}.token"
 model_key_file = "{name}.key"
+search_key_file = "{name}.search"
 backup_env_file = "{name}.backup"
 daily_limit_usd = {values['limit']}
 [host]
