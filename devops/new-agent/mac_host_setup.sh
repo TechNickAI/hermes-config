@@ -5,6 +5,8 @@ set -euo pipefail
 umask 022
 RESTIC=0.20.0
 RESTIC_SHA=0962c515acd9fb6937a658e9d8505200f72a6a0c6a2d334c0290b8002377dfb7
+GOG=0.50.1
+GOG_SHA=4f4e8ca29978e28c654f5e17875c8c720406fd092e9e6df00c1e3a5711b46fb2
 BIN="$HOME/.local/bin"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
@@ -49,7 +51,7 @@ if [ ! -d "/Applications/Google Chrome.app" ]; then
   [ -d "/Applications/Google Chrome.app" ] || { echo "the Chrome download was not signed by Google" >&2; exit 1; }
 fi
 
-step "uv and restic"
+step "uv, restic and the Google tool"
 [ -x "$BIN/uv" ] || curl -LsSf https://astral.sh/uv/install.sh \
   | env UV_INSTALL_DIR="$BIN" UV_NO_MODIFY_PATH=1 sh >/dev/null
 if [ ! -x "$BIN/restic" ]; then
@@ -58,6 +60,15 @@ if [ ! -x "$BIN/restic" ]; then
   echo "$RESTIC_SHA  $WORK/restic.bz2" | shasum -a 256 -c - >/dev/null
   bunzip2 "$WORK/restic.bz2"
   install -m 755 "$WORK/restic" "$BIN/restic"
+fi
+GOG_DIR="$HOME/.local/opt/gogcli"
+if [ "$("$GOG_DIR/gog" --version 2>/dev/null | cut -d' ' -f1)" != "v$GOG" ]; then
+  curl -fsSL -o "$WORK/gog.tar.gz" \
+    "https://github.com/steipete/gogcli/releases/download/v$GOG/gogcli_${GOG}_darwin_arm64.tar.gz"
+  echo "$GOG_SHA  $WORK/gog.tar.gz" | shasum -a 256 -c - >/dev/null
+  tar -C "$WORK" -xzf "$WORK/gog.tar.gz"
+  mkdir -p "$GOG_DIR"
+  install -m 755 "$WORK/gog" "$GOG_DIR/gog"
 fi
 
 if [[ "$(fdesetup status)" == *"FileVault is On"* ]]; then

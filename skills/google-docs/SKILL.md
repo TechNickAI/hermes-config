@@ -10,7 +10,7 @@ platforms: [macos, linux]
 metadata:
   hermes:
     requires:
-      - gog CLI, authorized via `gog auth login`
+      - gog CLI, with a connected Google account
     tags: [google, docs, drive, markdown, formatting, productivity]
     related_skills: [google-sheets, google-slides]
 ---
@@ -35,9 +35,10 @@ fenced code blocks more faithfully.
 
 ## Prerequisites
 
-- **`gog` CLI** (steipete/gogcli) installed and authorized: run `gog auth login` once in
-  the operating-system user's real `$HOME`. The bundled `scripts/gworkspace.py` reuses
-  gog's stored OAuth refresh token, so no separate Google Cloud setup is needed.
+- **`gog` CLI** (steipete/gogcli) installed, with the owner's account connected in the
+  operating-system user's real `$HOME`. The `gog` skill covers connecting it. The
+  bundled `scripts/gworkspace.py` reuses gog's stored OAuth refresh token, so no
+  separate Google Cloud setup is needed.
 - **`python3`** on `PATH` (the helper is stdlib-only — no `pip install` required).
 - **`pandoc`** only if you use the docx path below (`brew install pandoc` on macOS).
 - The helper resolves credentials in this order: explicit `--refresh-token-file` /

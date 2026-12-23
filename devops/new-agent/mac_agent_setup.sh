@@ -71,6 +71,14 @@ for file in "$STAGE"/backup/*; do
 done
 install -m 755 "$STAGE/tab_reaper.py" "$BIN/tab-reaper"
 
+if [ -d "$STAGE/google" ]; then
+  step "Google tool"
+  mkdir -p "$HH/google"
+  install -m 600 "$STAGE/google/client.json" "$HH/google/client.json"
+  install -m 644 "$STAGE/google/google_connect.py" "$HH/google/google_connect.py"
+  bash "$STAGE/google/setup.sh" "$HH" "$BIN" "$HOME/.local/opt/gogcli/gog" "$CDP_PORT"
+fi
+
 step "background jobs"
 # job <name> <json of its schedule> <program> [args...]
 job() {

@@ -11,7 +11,7 @@
 #   use_when              the trigger conditions, for selective installation
 _generated_by: scripts/generate_manifest.py
 _do_not_edit: Regenerate with `python scripts/generate_manifest.py`; CI checks it.
-count: 28
+count: 29
 skills:
 - name: address-pr-comments
   version: 2.0.6
@@ -113,13 +113,29 @@ skills:
   - user-profile
   - telegram
   path: skills/getting-started
+- name: gog
+  version: 1.0.0
+  scope: solo
+  summary: Use when your owner wants help with Gmail, Google Calendar, Drive, Contacts or Tasks, or wants to connect or disconnect a Google account.
+  use_when: your owner wants help with Gmail, Google Calendar, Drive, Contacts or Tasks, or wants to connect or disconnect a Google account. Uses the gog command line tool.
+  requires:
+  - gog CLI 0.50 or newer, with a Google OAuth client
+  works_out_of_the_box: false
+  tags:
+  - google
+  - gmail
+  - calendar
+  - drive
+  - contacts
+  - tasks
+  path: skills/gog
 - name: google-docs
   version: 1.0.0
   scope: solo
   summary: Use when creating, importing, formatting, editing, exporting, or quality-checking Google Docs from agent-generated markdown or local files.
   use_when: creating, importing, formatting, editing, exporting, or quality-checking Google Docs from agent-generated markdown or local files.
   requires:
-  - gog CLI, authorized via `gog auth login`
+  - gog CLI, with a connected Google account
   works_out_of_the_box: false
   tags:
   - google
@@ -155,7 +171,7 @@ skills:
   summary: Use when creating, importing, exporting, or quality-checking Google Slides decks via markdown-to-PPTX conversion and Drive import.
   use_when: creating, importing, exporting, or quality-checking Google Slides decks via markdown-to-PPTX conversion and Drive import.
   requires:
-  - gog CLI, authorized via `gog auth login`
+  - gog CLI, with a connected Google account
   - pandoc (for markdown conversion)
   works_out_of_the_box: false
   tags:

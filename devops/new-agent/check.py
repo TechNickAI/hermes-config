@@ -68,8 +68,13 @@ report("topics can be used in the private chat", topics, detail)
 
 # Twice on purpose: a spending limit can accept the first call and refuse everything after it.
 for attempt in ("answers a message", "still answers a second one"):
-    answer = run("env", f"HOME={HOME}", f"HERMES_HOME={HH}", str(HOME / ".local/bin/hermes"), "-z",
-                 "Reply with only the word ready.", user=SLUG, timeout=240)
+    ask = ("env", f"HOME={HOME}", f"HERMES_HOME={HH}", str(HOME / ".local/bin/hermes"), "-z",
+           "Reply with only the word ready.")
+    answer = run(*ask, user=SLUG, timeout=240)
+    if "Gateway connection failed" in answer.stderr + answer.stdout:
+        # A gateway that has just started can be too slow for the first local connection.
+        print("NOTE  the gateway was still loading; asking again")
+        answer = run(*ask, user=SLUG, timeout=240)
     report(attempt, answer.returncode == 0 and answer.stdout.strip().strip(".").lower() == "ready",
            answer.stdout[-200:] + answer.stderr[-200:])
 
@@ -111,6 +116,10 @@ else:
     timers = run("systemctl", "--user", "list-timers", "--all", user=SLUG).stdout
     report("backup and tab timers are set", "agent-backup.timer" in timers and "tab-reaper.timer" in timers, timers)
     report("firewall starts at boot", run("systemctl", "is-enabled", "agents-firewall").stdout.strip() == "enabled")
+
+if (HH / "google").is_dir():
+    google = run("env", f"HOME={HOME}", str(HOME / ".local/bin/google-connect"), "--check", user=SLUG)
+    report("Google sign-in is ready", google.returncode == 0, google.stdout + google.stderr)
 
 backup = run("bash", str(HH / "backup/hermes-backup.sh"), "archive", user=SLUG, timeout=1800)
 state = HH / "backup/status.json"

@@ -100,8 +100,10 @@ Done when you have opened one signed-in page and told them what you can see.
 
 ### 5. Google
 
-Offer this only if `host.md` says Google is ready. Follow the `gog` skill. Say which
-things you will be able to read or change before they approve.
+Offer this only if `host.md` says Google is ready. Follow the `gog` skill. Before they
+approve, say what you will be able to read and change, and warn them that Google will
+say it has not verified this app. That is expected here, because it is a private
+connection.
 
 Done when you have read one calendar entry or email subject back to them.
 

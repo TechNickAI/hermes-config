@@ -7,7 +7,7 @@
 #   build.env      SLUG HOSTNAME ZONE CDP_PORT BROWSER_PORT SUBNET REPO REF EXTRAS
 #   hermes.env     becomes ~/.hermes/.env
 #   config.yaml, SOUL.md, host.md
-#   skills/, plugins/, backup/, tab_reaper.py
+#   skills/, plugins/, backup/, tab_reaper.py, and google/ if this agent gets Google
 set -euo pipefail
 
 STAGE="${1:?stage directory}"
@@ -197,6 +197,14 @@ caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile >/dev/null 2>&1
 systemctl reload caddy
 sed -i '/^Browser link:/d' "$HH/onboarding/host.md"
 echo "Browser link: https://$HOSTNAME/$SLUG/browser/?k=$KEY" >> "$HH/onboarding/host.md"
+
+if [ -d "$STAGE/google" ]; then
+  step "Google tool"
+  as_agent mkdir -p -m 700 "$HH/google"
+  put 600 "$STAGE/google/client.json" "$HH/google/client.json"
+  put 644 "$STAGE/google/google_connect.py" "$HH/google/google_connect.py"
+  as_agent bash -s -- "$HH" "$HOME_DIR/.local/bin" /usr/local/lib/gogcli/gog "$CDP_PORT" < "$STAGE/google/setup.sh"
+fi
 
 step "services"
 put 755 "$STAGE/tab_reaper.py" "$HOME_DIR/.local/bin/tab-reaper"

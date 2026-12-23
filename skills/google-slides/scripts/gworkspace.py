@@ -9,6 +9,7 @@ Token source resolution (first hit wins):
   1. --refresh-token-file / --client-secret-file flags (accepted before or after subcommand)
   2. env GOOGLE_REFRESH_TOKEN + GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET
   3. gog: exports a temporary refresh-token JSON with `gog auth tokens export` + gog credentials.json
+  4. gog 0.44+: keeps the client secret in its keyring, so use the access token gog refreshed
 
 Optional gog selectors:
   --gog-client / GOG_CLIENT     named OAuth client (credentials-<client>.json)
@@ -121,6 +122,26 @@ def _read_secret_json(path):
         sys.exit(json.dumps({"error": "credential_file_invalid", "detail": f"{path}: {e}"}))
 
 
+def _gog_access_token(args):
+    """The access token gog holds, after a small Drive call has made it refresh a stale one."""
+    gog, acct = _gog_bin(), None
+    if gog:
+        acct = _gog_account(args)
+    if not acct:
+        return None
+    import tempfile
+    run = lambda *a: subprocess.run([gog, *_gog_global_args(args), *a], capture_output=True, text=True,
+                                    timeout=60, env=_gog_env(args), stdin=subprocess.DEVNULL)
+    if run("drive", "ls", "--max", "1", "--account", acct).returncode:
+        return None
+    with tempfile.TemporaryDirectory() as folder:  # 0700, removed with the token inside
+        path = os.path.join(folder, "token.json")
+        if run("auth", "tokens", "export", acct, "--output", path, "--force").returncode:
+            return None
+        with open(path) as fh:
+            return json.load(fh).get("access_token")
+
+
 def _load_creds(args):
     # 1. explicit files
     rt = cid = csec = None
@@ -200,14 +221,20 @@ def _load_creds(args):
             csec = csec or d.get("client_secret")
             if cid and csec:
                 break
-    if not (rt and cid and csec):
-        sys.exit(json.dumps({"error": "missing_credentials",
-                             "have": {"refresh_token": bool(rt), "client_id": bool(cid), "client_secret": bool(csec)}}))
     return rt, cid, csec
 
 
 def access_token(args):
     rt, cid, csec = _load_creds(args)
+    # Only for a sign-in that came from gog: a token given by hand may be another account's.
+    given = getattr(args, "refresh_token_file", None) or os.environ.get("GOOGLE_REFRESH_TOKEN")
+    if rt and not (cid and csec) and not given:
+        token = _gog_access_token(args)
+        if token:
+            return token
+    if not (rt and cid and csec):
+        sys.exit(json.dumps({"error": "missing_credentials",
+                             "have": {"refresh_token": bool(rt), "client_id": bool(cid), "client_secret": bool(csec)}}))
     data = urllib.parse.urlencode({"client_id": cid, "client_secret": csec,
                                    "refresh_token": rt, "grant_type": "refresh_token"}).encode()
     req = urllib.request.Request("https://oauth2.googleapis.com/token", data=data)

@@ -10,7 +10,7 @@ platforms: [macos, linux]
 metadata:
   hermes:
     requires:
-      - gog CLI, authorized via `gog auth login`
+      - gog CLI, with a connected Google account
       - pandoc (for markdown conversion)
     tags: [google, slides, drive, markdown, pptx, presentation, productivity]
     related_skills: [google-docs, google-sheets]
@@ -32,9 +32,9 @@ XML.
 
 ## Prerequisites
 
-- **`gog` CLI** (steipete/gogcli) installed and authorized: run `gog auth login` once in
-  the operating-system user's real `$HOME`. The Drive import path only needs Drive auth;
-  it does not require the Slides API scope.
+- **`gog` CLI** (steipete/gogcli) installed, with the owner's account connected in the
+  operating-system user's real `$HOME`. The `gog` skill covers connecting it. The Drive
+  import path only needs Drive auth; it does not require the Slides API scope.
 - **`python3`** on `PATH` (the helper is stdlib-only — no `pip install` required).
 - **`pandoc`** installed for the default Markdown -> PPTX conversion
   (`brew install pandoc` on macOS).
