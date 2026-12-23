@@ -32,6 +32,9 @@ APT=(apt-get -qq -o DPkg::Lock::Timeout=300)
 "${APT[@]}" update
 "${APT[@]}" install -y ca-certificates curl gnupg git jq sqlite3 socat ffmpeg pandoc ripgrep fd-find bat \
   restic fail2ban unattended-upgrades docker.io caddy python3-yaml build-essential >/dev/null
+# So an agent can look at the documents it makes before handing them over.
+"${APT[@]}" install -y --no-install-recommends libreoffice-writer-nogui libreoffice-calc-nogui \
+  libreoffice-impress-nogui poppler-utils fonts-liberation >/dev/null
 systemctl enable --now docker caddy fail2ban unattended-upgrades >/dev/null 2>&1
 
 step "ssh: keys only"

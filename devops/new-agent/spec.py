@@ -138,7 +138,7 @@ def load(path: str | pathlib.Path) -> Spec:
     if zone:
         try:
             ZoneInfo(zone)
-        except Exception:
+        except (KeyError, ValueError, OSError):  # ZoneInfoNotFoundError is a KeyError
             problems.append(f"owner.timezone: {zone!r} is not a timezone name like America/Chicago")
     hostname = text_field(host, "hostname", "host.hostname")
     if hostname and not HOSTNAME.match(hostname):

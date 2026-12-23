@@ -38,7 +38,7 @@ def cdp(path: str, method: str = "GET"):
 def close(tid: str) -> None:
     try:
         cdp(f"/json/close/{tid}", "PUT")
-    except Exception:  # older Chrome accepts GET only
+    except OSError:  # older Chrome accepts GET only
         cdp(f"/json/close/{tid}")
 
 
@@ -49,7 +49,7 @@ def main() -> int:
     now = time.time()
     try:
         pages = [t for t in cdp("/json/list") if t.get("type") == "page"]
-    except Exception as e:
+    except OSError as e:
         print(f"[reaper] CDP unreachable at {CDP}: {e!r}", file=sys.stderr)
         return 0  # browser down is not this job's failure; liveness is watched elsewhere
 
@@ -89,7 +89,7 @@ def main() -> int:
             try:
                 close(p["id"])
                 db.execute("DELETE FROM tab WHERE id=?", (p["id"],))
-            except Exception as e:
+            except OSError as e:
                 print(f"[reaper] close failed {p['id']}: {e!r}", file=sys.stderr)
     db.commit()
     return 0

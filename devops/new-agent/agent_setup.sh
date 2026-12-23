@@ -84,6 +84,9 @@ for kind in skills plugins; do
   chown -R "$SLUG:$SLUG" "$HH/$kind"
 done
 
+# The agent improves its own skills as it learns. The setup guide has to stay as shipped.
+as_agent "$HOME_DIR/.local/bin/hermes" curator lock getting-started >/dev/null
+
 step "browser"
 BROWSER="/srv/agents/$SLUG"
 install -d -m 755 /srv/agents # the agent must be able to pass through to its own folder

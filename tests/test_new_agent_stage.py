@@ -51,6 +51,7 @@ def test_config_points_at_this_owner_only(tmp_path, overlay):
     assert config["telegram"]["reactions"] is True
     assert config["platforms"]["telegram"]["home_channel"]["chat_id"] == "1001"
     assert config["model"] == {"default": "chat"}
+    assert config["display"]["memory_notifications"] == "off"
 
 
 def test_only_named_shared_values_are_copied(tmp_path, overlay):

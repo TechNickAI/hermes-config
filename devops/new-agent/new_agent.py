@@ -57,6 +57,8 @@ def render_config(base: dict, spec: specs.Spec) -> dict:
     }
     home = {"platform": "telegram", "chat_id": owner, "name": f"{spec.owner_name} and {spec.agent_name}"}
     config["platforms"] = {**base.get("platforms", {}), "telegram": {"enabled": True, "home_channel": home}}
+    # "Self-improvement review: skill patched" means nothing to a new owner.
+    config["display"] = {**base.get("display", {}), "memory_notifications": "off"}
     plugins = base.get("plugins", {})
     ours = [folder.name for folder in sorted((HERE / "plugins").iterdir()) if folder.is_dir()]
     config["plugins"] = {**plugins, "enabled": list(dict.fromkeys([*plugins.get("enabled", []), *ours]))}
@@ -130,7 +132,8 @@ def restic_password(spec: specs.Spec) -> str:
 
 
 def ssh(spec: specs.Spec, command: str, **kwargs) -> subprocess.CompletedProcess:
-    return subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=20", spec.host_alias, command], **kwargs)
+    return subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=20", spec.host_alias, command],
+                          check=False, **kwargs)
 
 
 def build(spec: specs.Spec, overlay: pathlib.Path) -> int:

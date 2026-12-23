@@ -13,6 +13,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import urllib.request
 
 SLUG, HOSTNAME, CDP, SCREEN = sys.argv[1:5]
 USER = pwd.getpwnam(SLUG)
@@ -26,7 +27,7 @@ def run(*command, user=None, timeout=120):
         uid = pwd.getpwnam(user).pw_uid
         command = ("runuser", "-u", user, "--", "env", f"XDG_RUNTIME_DIR=/run/user/{uid}", *command)
     try:
-        return subprocess.run(command, capture_output=True, text=True, timeout=timeout)
+        return subprocess.run(command, capture_output=True, text=True, timeout=timeout, check=False)
     except subprocess.TimeoutExpired:
         return subprocess.CompletedProcess(command, 124, "", "timed out")
 
@@ -45,6 +46,17 @@ unit = run("systemctl", "--user", "show", "hermes-gateway", "-p", "ActiveState,N
 report("gateway is running", "ActiveState=active" in unit, unit)
 logs = "".join(p.read_text(errors="replace") for p in (HH / "logs").glob("*.log")) if (HH / "logs").is_dir() else ""
 report("gateway reached Telegram", "Connected to Telegram" in logs, "no 'Connected to Telegram' in the logs")
+
+token = next(line.split("=", 1)[1].strip() for line in (HH / ".env").read_text().splitlines()
+             if line.startswith("TELEGRAM_BOT_TOKEN="))
+try:
+    with urllib.request.urlopen(f"https://api.telegram.org/bot{token}/getMe", timeout=20) as response:
+        bot = json.load(response)["result"]
+    topics = bool(bot.get("has_topics_enabled") and bot.get("allows_users_to_create_topics"))
+    detail = "in the BotFather mini app: the bot, Bot Settings, Threads Settings, Threaded Mode"
+except OSError as error:  # never print the URL, it holds the token
+    topics, detail = False, f"could not ask Telegram ({type(error).__name__})"
+report("topics can be used in the private chat", topics, detail)
 
 # Twice on purpose: a spending limit can accept the first call and refuse everything after it.
 for attempt in ("answers a message", "still answers a second one"):
