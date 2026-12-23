@@ -133,3 +133,16 @@ def test_a_mac_holds_one_agent_and_host_kind_is_checked(tmp_path):
     path.write_text(path.read_text().replace('kind = "mac"', 'kind = "windows"'))
     with pytest.raises(new_agent.specs.SpecError, match="host.kind"):
         new_agent.specs.load(path)
+
+
+def test_google_is_staged_only_when_asked_for_and_needs_a_client(tmp_path, overlay):
+    assert not (staged(tmp_path, overlay) / "google").exists()
+    (tmp_path / "stage").rename(tmp_path / "without")
+    with pytest.raises(SystemExit, match="google-client.json"):
+        staged(tmp_path, overlay, extra="[services]\ngoogle = true")
+    (tmp_path / "stage").rename(tmp_path / "failed")
+    (overlay / "google-client.json").write_text('{"installed": {}}')
+    out = staged(tmp_path, overlay, extra="[services]\ngoogle = true")
+    assert (out / "google/client.json").exists() and (out / "google/setup.sh").exists()
+    assert (out / "skills/gog/SKILL.md").exists()
+    assert "Google is ready to connect: yes" in (out / "host.md").read_text()

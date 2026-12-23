@@ -75,6 +75,23 @@ step "uv, for every user"
 command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh \
   | env UV_INSTALL_DIR=/usr/local/bin UV_NO_MODIFY_PATH=1 sh >/dev/null
 
+step "Google tool, for agents that are given one"
+GOG=0.50.1
+case "$(dpkg --print-architecture)" in
+  arm64) GOG_FILE="gogcli_${GOG}_linux_arm64.tar.gz" GOG_SHA=158d497866baa8a915fda5266edc64c227260478e3eb6509f5c4d5ac81a16f83 ;;
+  amd64) GOG_FILE="gogcli_${GOG}_linux_amd64.tar.gz" GOG_SHA=cf1607e54111459a5c5724c6e4e23dcf90d741ef60040b4d34e49792a06c4308 ;;
+  *) echo "no gog build for this processor" >&2; exit 1 ;;
+esac
+if [ ! -x "/usr/local/lib/gogcli-$GOG/gog" ]; then
+  GOG_WORK="$(mktemp -d)"
+  curl -fsSL -o "$GOG_WORK/gog.tar.gz" "https://github.com/steipete/gogcli/releases/download/v$GOG/$GOG_FILE"
+  echo "$GOG_SHA  $GOG_WORK/gog.tar.gz" | sha256sum -c - >/dev/null
+  tar -C "$GOG_WORK" -xzf "$GOG_WORK/gog.tar.gz"
+  install -D -m 755 "$GOG_WORK/gog" "/usr/local/lib/gogcli-$GOG/gog"
+  rm -rf "$GOG_WORK"
+fi
+ln -sfn "gogcli-$GOG" /usr/local/lib/gogcli
+
 step "new home folders are private"
 sed -i 's/^HOME_MODE.*/HOME_MODE 0700/' /etc/login.defs
 grep -q '^HOME_MODE' /etc/login.defs || echo 'HOME_MODE 0700' >> /etc/login.defs

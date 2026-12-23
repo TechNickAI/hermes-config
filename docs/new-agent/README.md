@@ -67,7 +67,7 @@ telegram_id = 2002
 
 [services]
 shared_env = []               # names of shared keys this agent may use
-google = false
+google = false                # true needs google-client.json in the overlay, see below
 avatar_link = ""
 ```
 
@@ -94,6 +94,25 @@ agent is back. The builder refuses to touch a Hermes it did not install.
 
 `build` can be run again. It keeps the agent's memory, `SOUL.md`, `config.yaml` and
 sign-ins, and restarts the agent only when a key changed.
+
+### Google
+
+Set `google = true` to let the owner connect Gmail, Calendar and Drive from the chat. It
+needs one Google OAuth client, which all your agents share:
+
+1. In Google Cloud, make a project, turn on the Gmail, Calendar, Drive, Docs, Sheets,
+   Slides, People and Tasks APIs, and create an OAuth client of type Desktop app.
+2. Under Google Auth Platform, Audience, set the publishing status to **In production**.
+   In Testing, every sign-in expires after seven days.
+3. Save the client file as `google-client.json` in the overlay, mode `0600`.
+
+An app that Google has not reviewed shows a warning, and can be approved by 100 people
+in total. That suits a few people you know. Do not offer it to strangers.
+
+The agent runs `google-connect`, which opens Google's page in the shared browser and
+waits for the owner. Nobody copies links or codes. Each agent keeps its own sign-in, in
+its own folder, and its backups include it. The client file does not give access to
+anyone's account, but whoever holds it can show a sign-in page under your app's name.
 
 ## Decisions, and why
 

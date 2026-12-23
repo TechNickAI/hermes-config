@@ -11,7 +11,7 @@ One copy per person. The [README](README.md) explains the steps.
 - [ ] Their timezone, and what they like to be called.
 - [ ] A working name for the agent.
 - [ ] A daily spending limit.
-- [ ] Which shared services it may use.
+- [ ] Which shared services it may use, and whether it may connect to Google.
 - [ ] What you will tell them about privacy: whoever runs the server can technically see
       what is on it.
 

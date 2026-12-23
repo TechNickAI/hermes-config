@@ -12,6 +12,7 @@ The overlay is a private directory outside this repo, shared by every agent you 
     config.yaml    base Hermes config, without ids or keys
     shared.env     values a spec may ask for by name in services.shared_env
     preamble.md    optional text placed above every SOUL.md
+    google-client.json   Google OAuth client, needed only when a spec sets google = true
     skills/ plugins/ backup/   copied as they are
 """
 
@@ -137,6 +138,13 @@ def stage(spec: specs.Spec, overlay: pathlib.Path, out: pathlib.Path, restic_pas
         shutil.copytree(overlay / kind, out / kind, ignore=IGNORE)
     shutil.copytree(HERE / "plugins", out / "plugins", ignore=IGNORE, dirs_exist_ok=True)
     shutil.copytree(REPO_ROOT / "skills/getting-started", out / "skills/getting-started", dirs_exist_ok=True)
+    if spec.google:
+        client = overlay / "google-client.json"
+        if not client.is_file():
+            raise SystemExit(f"services.google is true but {client} does not exist")
+        shutil.copytree(HERE / "google", out / "google", ignore=IGNORE)
+        shutil.copy(client, out / "google/client.json")
+        shutil.copytree(REPO_ROOT / "skills/gog", out / "skills/gog", dirs_exist_ok=True)
     (out / "backup/restic-password").write_text(restic_password)
     # The backup script sources this file on the Mac, where $HOME becomes the owner's home.
     sources = "$HOME/.hermes" if spec.kind == "mac" else f"{spec.home}/.hermes /srv/agents/{spec.slug}/profile"
