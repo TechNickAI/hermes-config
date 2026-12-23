@@ -355,6 +355,24 @@ class CortexStore:
 
     # -- Indexing ----------------------------------------------------------
 
+    def _shared_root(self) -> Path | None:
+        """Target of ``<store>/shared`` when that is a directory symlink, else None.
+
+        This is the only link the store follows: it lets several agents share one
+        folder while the rest of each store stays private.
+        """
+        link = self.store_path / "shared"
+        return link.resolve() if link.is_symlink() and link.is_dir() else None
+
+    def _walk(self):
+        yield from os.walk(self.store_path)
+        if self._shared_root() is not None:
+            yield from os.walk(self.store_path / "shared")
+
+    def _inside(self, p: Path) -> bool:
+        roots = [self.store_path.resolve(), self._shared_root()]
+        return any(r is not None and p != r and p.is_relative_to(r) for r in roots)
+
     def _reindex_changed(self, conn: sqlite3.Connection | None = None) -> int:
         """Walk the store, re-index files whose mtime changed. Returns count reindexed.
 
@@ -375,7 +393,7 @@ class CortexStore:
 
             seen: set[str] = set()
             changed = 0
-            for dirpath, dirnames, filenames in os.walk(self.store_path):
+            for dirpath, dirnames, filenames in self._walk():
                 # Prune skip dirs in-place so we don't descend into them
                 dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS and not d.startswith(".")]
                 for fname in filenames:
@@ -950,7 +968,7 @@ class CortexStore:
 
     def get_page(self, rel_path: str) -> Optional[dict]:
         p = (self.store_path / rel_path).resolve()
-        if not str(p).startswith(str(self.store_path.resolve()) + "/"):
+        if not self._inside(p):
             logger.warning("CortexStore: rel_path escapes store root, rejecting: %s", rel_path)
             return None
         if not p.is_file():
@@ -1010,7 +1028,7 @@ class CortexStore:
 
     def _resolve_rel(self, rel_path: str) -> Path:
         p = (self.store_path / rel_path).resolve()
-        if not str(p).startswith(str(self.store_path.resolve()) + "/"):
+        if not self._inside(p):
             raise ValueError(f"rel_path escapes store root: {rel_path!r}")
         return p
 
@@ -1097,7 +1115,9 @@ class CortexStore:
         rows = self._wiki_rows()
         root = self.store_path
         disk = [
-            str(f.relative_to(root)) for f in root.rglob("*.md")
+            str(f.relative_to(root))
+            for dirpath, _dirs, names in self._walk()
+            for f in (Path(dirpath) / name for name in names if name.endswith(".md"))
             if not any(part.startswith(".") for part in f.relative_to(root).parts)
         ]
         report = wiki.lint(rows, disk_paths=disk)

@@ -233,14 +233,15 @@ class CortexRetriever:
         fts_q = _sanitize_query(query)
         if not fts_q:
             return []
-        # bm25() lower = better. Boost title (0.5x) and tags (0.7x) by giving them lower weight.
+        # Lower score = better, but a LARGER column weight makes a match there count for MORE.
+        # Order: rel_path, title, tags, body.
         sql = """
             SELECT pages.rel_path,
                    pages.category,
                    pages.title,
                    pages.tags,
                    snippet(pages_fts, 3, '**', '**', ' … ', 32) AS snippet,
-                   bm25(pages_fts, 1.0, 0.5, 0.7, 1.0) AS score
+                   bm25(pages_fts, 1.0, 5.0, 2.0, 1.0) AS score
             FROM pages_fts
             JOIN pages ON pages.rel_path = pages_fts.rel_path
             WHERE pages_fts MATCH ?
@@ -353,6 +354,17 @@ class CortexRetriever:
                 ranked.append(row)
         return ranked or rows
 
+    def _embed_new_pages(self, batch: int = 8) -> None:
+        """Give new or edited pages a vector now; without one, older pages outrank them."""
+        if getattr(self.store, "embedder", None) is None:
+            return
+        missing = self.store._conn.execute(
+            "SELECT 1 FROM pages p LEFT JOIN page_embeddings e ON e.rel_path = p.rel_path"
+            " WHERE e.rel_path IS NULL LIMIT 1"
+        ).fetchone()
+        if missing:
+            self.store.backfill_embeddings(limit=batch)
+
     def search(self, query: str, *, limit: int = 5, category: str | None = None, snippet_chars: int = 240) -> list[dict]:
         """Return ranked Cortex pages.
 
@@ -362,6 +374,14 @@ class CortexRetriever:
         """
         if not query:
             return []
+
+        # Another agent may have written into <store>/shared since our last index.
+        if (self.store.store_path / "shared").is_symlink():
+            try:
+                self.store._reindex_changed()
+                self._embed_new_pages()
+            except Exception as e:
+                logger.warning("Cortex shared refresh failed: %s", e)
 
         # Pull a larger candidate set from each tier before fusion.
         candidate_limit = max(limit * 4, 20)

@@ -28,6 +28,7 @@ import json
 import os
 import sqlite3
 import sys
+from itertools import chain
 from pathlib import Path
 from typing import Any
 
@@ -124,10 +125,14 @@ def count_markdown(store_path: Path) -> int:
     A raw rglob overcounts: ``CortexStore._reindex_changed`` prunes SKIP_DIRS
     (``.git/``, ``node_modules/``, ...) and skips files via ``_should_skip_file``.
     Counting files it ignores lets the corpus gate pass on decoys while the
-    constructor deletes every real page.
+    constructor deletes every real page. A linked ``shared/`` folder is indexed,
+    so it is counted too.
     """
     total = 0
-    for dirpath, dirnames, filenames in os.walk(store_path):
+    roots = [store_path]
+    if (store_path / "shared").is_symlink():
+        roots.append(store_path / "shared")
+    for dirpath, dirnames, filenames in chain.from_iterable(os.walk(r) for r in roots):
         dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS and not d.startswith(".")]
         for fname in filenames:
             if fname.endswith(".md") and not _should_skip_file(fname):
