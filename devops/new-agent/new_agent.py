@@ -57,8 +57,10 @@ def render_config(base: dict, spec: specs.Spec) -> dict:
     }
     home = {"platform": "telegram", "chat_id": owner, "name": f"{spec.owner_name} and {spec.agent_name}"}
     config["platforms"] = {**base.get("platforms", {}), "telegram": {"enabled": True, "home_channel": home}}
-    # "Self-improvement review: skill patched" means nothing to a new owner.
-    config["display"] = {**base.get("display", {}), "memory_notifications": "off"}
+    # "Skill patched" and "Redirected current run" mean nothing to a new owner.
+    config["display"] = {**base.get("display", {}), "memory_notifications": "off", "busy_ack_enabled": False}
+    seen = {"busy_input_prompt": True, "tool_progress_prompt": True}
+    config["onboarding"] = {**(base.get("onboarding") or {}), "seen": seen}
     plugins = base.get("plugins", {})
     ours = [folder.name for folder in sorted((HERE / "plugins").iterdir()) if folder.is_dir()]
     config["plugins"] = {**plugins, "enabled": list(dict.fromkeys([*plugins.get("enabled", []), *ours]))}

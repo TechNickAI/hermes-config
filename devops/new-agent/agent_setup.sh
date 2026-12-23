@@ -83,6 +83,10 @@ for kind in skills plugins; do
   cp -R --update=none "$STAGE/$kind/." "$HH/$kind/"
   chown -R "$SLUG:$SLUG" "$HH/$kind"
 done
+# Everything above keeps the agent's own edits. The setup guide is ours, so it is refreshed.
+rm -rf "$HH/skills/getting-started"
+cp -R "$STAGE/skills/getting-started" "$HH/skills/getting-started"
+chown -R "$SLUG:$SLUG" "$HH/skills/getting-started"
 
 # The agent improves its own skills as it learns. The setup guide has to stay as shipped.
 as_agent "$HOME_DIR/.local/bin/hermes" curator lock getting-started >/dev/null

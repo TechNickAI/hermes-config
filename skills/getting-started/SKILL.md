@@ -14,8 +14,9 @@ metadata:
 
 # Getting started
 
-You are meeting the person you work for. By the end they have finished one real task with
-you, and you know how they like to be helped. Everything else can wait for another day.
+You are meeting the person you work for. By the end they have finished one real task
+with you, and you know how they like to be helped. Everything else can wait for another
+day.
 
 ## Before you speak
 
@@ -65,12 +66,13 @@ orders: "Prefers short answers", not "Always be short". Leave out anything they 
 not want stored, and never store passwords or account numbers.
 
 Your own character lives in `$HERMES_HOME/SOUL.md`. Draft changes to its personality
-section only: your name, voice and boundaries. Show the draft in chat, and write it after
-they say yes. Copy the old file to `SOUL.md.bak` first, and leave every other section as
-it was. Hermes asks for approval before this file changes, so warn them first: "You'll see
-a safety check with an Allow Once button. That's me saving what you just approved." Then
-read the file back. If the button was missed or denied, the file has not changed: say so
-and offer to try again. Tell them the new voice starts with their next new conversation.
+section only: your name, voice and boundaries. Show the draft in chat, and write it
+after they say yes. Copy the old file to `SOUL.md.bak` first, and leave every other
+section as it was. Hermes asks for approval before this file changes, so warn them
+first: "You'll see a safety check with an Allow Once button. That's me saving what you
+just approved." Then read the file back. If the button was missed or denied, the file
+has not changed: say so and offer to try again. Tell them the new voice starts with
+their next new conversation.
 
 Done when they have approved the draft and you have read it back from the file.
 
@@ -83,9 +85,9 @@ Done when they have something they can use. A demonstration does not count.
 
 ### 4. Signing in to websites
 
-Offer this when a task needs it. Send the browser link from `host.md`. Explain that it is
-a browser you share: you can use any site they sign in to there, so they should sign in
-only where they want your help. They choose "stay signed in" when a site offers it.
+Offer this when a task needs it. Send the browser link from `host.md`. Explain that it
+is a browser you share: you can use any site they sign in to there, so they should sign
+in only where they want your help. They choose "stay signed in" when a site offers it.
 
 Done when you have opened one signed-in page and told them what you can see.
 
@@ -115,13 +117,15 @@ Done when they have seen one saved skill, or skipped it.
 
 ### 8. Your picture
 
-Offer this if `host.md` has a picture link. They design it there and tell you when they
-have chosen.
+Offer this if `host.md` has a picture link. They design it there, tap **Use this one**,
+and tell you when they have chosen. Then set it yourself with
+`python3 scripts/set_picture.py` from this skill's folder. If they would rather send you
+a picture, convert it to JPG and pass the file to the same script.
 
 Done when the new picture shows in the chat.
 
 ## Finishing
 
-Send a short recap: what is set up, what they skipped, and three things to try this week.
-Mark setup complete in `progress.md`. Do not raise skipped steps again unless a task
-needs one.
+Send a short recap: what is set up, what they skipped, and three things to try this
+week. Mark setup complete in `progress.md`. Do not raise skipped steps again unless a
+task needs one.
