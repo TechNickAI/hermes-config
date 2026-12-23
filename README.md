@@ -112,7 +112,7 @@ Four `SOUL.md` starters: `personal-assistant`, `engineer`, `it-admin`,
 the single highest-leverage file in your setup. Copy one, then make it yours. See
 [`templates/soul/README.md`](templates/soul/README.md).
 
-### `skills/`: 27 procedural skills
+### `skills/`: 28 procedural skills
 
 Skills are markdown procedures the agent loads on demand. **A skill is just a
 directory** — `cp -r` it into `~/.hermes/skills/` and it works.
@@ -140,6 +140,7 @@ directory** — `cp -r` it into `~/.hermes/skills/` and it works.
 | `moa-solve`          | Throw multiple models at one hard problem, extract the best answer |                 |
 | `project-steward`    | Run a portfolio of long-running projects as a chief of staff       | **needs setup** |
 | `mob-check`          | What real people are saying right now — Reddit, X, HN, YouTube     |                 |
+| `getting-started`    | Walk a new owner through their first conversation, step by step    | works as is     |
 | `email-steward`      | Triage inboxes safely with cron, header rules, and isolated reads  | **needs setup** |
 | `deep-dive`          | "Go figure this out" — research a question across every source     |                 |
 

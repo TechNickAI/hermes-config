@@ -1,0 +1,104 @@
+# Setting up an agent for someone else
+
+One private spec file per person, one builder, one guided first conversation. The
+operator does the parts that need an account or a decision. The builder does the rest.
+The new agent teaches its own owner.
+
+## The shape
+
+| Stage        | Who does it     | Done when                                                      |
+| ------------ | --------------- | -------------------------------------------------------------- |
+| 1. Spec      | Operator        | `validate` passes on the person's spec                         |
+| 2. Host      | Builder         | The host check passes after a reboot                           |
+| 3. Agent     | Builder         | The agent answers a real message and knows who it works for    |
+| 4. Hand-off  | Operator        | The owner has one link and one sentence telling them to tap it |
+| 5. First run | Owner and agent | The owner has finished one real task                           |
+| 6. Check-in  | Operator        | A look at day 2 and day 7 found nothing stuck                  |
+
+## Doing it
+
+Copy the [checklist](checklist.md) for each person.
+
+1. **Create the bot** with Telegram's @BotFather and save its token to a `0600` file.
+   Then open the BotFather mini app, choose the bot, and under Bot Settings, Threads
+   Settings, turn on Threaded Mode. The chat menu does not have this switch, and only
+   the account that created the bot can change it.
+2. **Make two model keys.** The chat key has a daily limit. The memory-search key can
+   only do embeddings and reranking. They are separate because a router that cannot
+   price an embedding call may refuse everything on a key that has a dollar limit.
+3. **Make a backup login** that can reach only this agent's folder.
+4. **Write the spec**, then run the four commands:
+
+   ```bash
+   new_agent.py validate person.toml
+   new_agent.py host person.toml
+   new_agent.py build person.toml --overlay /path/to/private/overlay
+   new_agent.py check person.toml
+   ```
+
+5. **Reboot the server and run `check` again.** Then send the owner the bot's link and
+   one sentence: "Tap Start and say hello."
+
+```toml
+[owner]
+name = "Example Owner"
+telegram_id = 1001            # a number, not an @handle
+timezone = "America/Chicago"
+
+[agent]
+slug = "example"              # Linux user, backup folder and web path
+name = "Scout"
+role = "personal assistant"
+bot_token_file = "example.bot-token"
+model_key_file = "example.model-key"
+search_key_file = "example.search-key"
+backup_env_file = "example.backup"
+daily_limit_usd = 5
+
+[host]
+ssh_alias = "example-host"
+hostname = "agent.example.com"
+slot = 0                      # different for each agent on the same server
+
+[operator]
+name = "Example Operator"
+telegram_id = 2002
+
+[services]
+shared_env = []               # names of shared keys this agent may use
+google = false
+avatar_link = ""
+```
+
+`build` can be run again. It keeps the agent's memory, `SOUL.md`, `config.yaml` and
+sign-ins, and restarts the agent only when a key changed.
+
+## Decisions, and why
+
+- **Every agent has its own Linux user**, even when it is alone on a host. Two people
+  can then share a server while their files, browser logins, memory and backups stay
+  separate. Hermes profiles under one user do not give that separation, because each
+  agent can run shell commands as that user.
+- **The operator can still read everything.** Root access makes that true on any hosted
+  setup. The agent tells its owner so during the first conversation.
+- **Each agent has its own model key with a daily limit.** Shared keys hide who spent
+  what, and revoking one breaks everybody.
+- **No shared provider keys by default.** An agent will use any key it can find, so the
+  spec must list each one on purpose.
+- **Secrets never go in the spec or in chat.** The spec names a file that holds the
+  secret, and the builder reads it.
+- **The first conversation is a skill, not a document.** People do not read setup
+  guides. The agent asks one question at a time, saves progress, and picks up where it
+  stopped.
+- **Tapping Start gets an answer.** Hermes ignores Telegram's Start button, so a small
+  plugin turns it into a hello.
+- **The setup skill is locked.** Agents edit their own skills as they learn, and one
+  rewrote this guide during its first conversation.
+- **A build is not finished until it survives a reboot and a restore.**
+
+## Shared or separate server
+
+Share a server when the people live together or would be comfortable with one operator
+fixing both at once. Use separate servers when either person runs heavy work, or when
+one of them may later take over their own hosting. Moving out later means restoring that
+one user's backup on a new host.
