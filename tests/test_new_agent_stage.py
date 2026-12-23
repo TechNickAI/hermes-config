@@ -1,0 +1,79 @@
+"""Staging one agent: the right people, no leftovers from the base config, no lost secrets."""
+
+import importlib.util
+import pathlib
+import sys
+
+import pytest
+
+yaml = pytest.importorskip("yaml")
+sys.path.insert(0, str(pathlib.Path(__file__).parent))
+from test_new_agent_spec import write
+
+SOURCE = pathlib.Path(__file__).resolve().parent.parent / "devops/new-agent/new_agent.py"
+_module = importlib.util.spec_from_file_location("new_agent", SOURCE)
+new_agent = importlib.util.module_from_spec(_module)
+_module.loader.exec_module(new_agent)
+
+
+@pytest.fixture
+def overlay(tmp_path):
+    root = tmp_path / "overlay"
+    for kind in ("skills/example", "plugins/example", "backup"):
+        (root / kind).mkdir(parents=True)
+    (root / "skills/example/.usage.json").write_text("{}")
+    (root / "overlay.toml").write_text(
+        'repo = "https://example.com/agent.git"\nref = "v1"\nextras = "all"\nmodel_key_env = "MODEL_KEY"\n')
+    (root / "shared.env").write_text("SEARCH_KEY=search\nPRIVATE_KEY=never\n")
+    (root / "config.yaml").write_text(yaml.safe_dump({
+        "model": {"default": "chat"},
+        "browser": {"executable_path": "/donor/chrome", "engine": "auto"},
+        "telegram": {"reactions": True, "free_response_chats": "999", "group_allowed_chats": "-999"},
+        "platforms": {"telegram": {"home_channel": {"chat_id": "999"}}},
+    }))
+    return root
+
+
+def staged(tmp_path, overlay, **changes):
+    out = tmp_path / "stage"
+    out.mkdir()
+    spec = new_agent.specs.load(write(tmp_path, **changes))
+    new_agent.stage(spec, overlay, out, "restic-secret")
+    return out
+
+
+def test_config_points_at_this_owner_only(tmp_path, overlay):
+    text = (staged(tmp_path, overlay) / "config.yaml").read_text()
+    config = yaml.safe_load(text)
+    assert "999" not in text and "/donor" not in text
+    assert config["telegram"]["free_response_chats"] == "1001,2002"
+    assert config["telegram"]["reactions"] is True
+    assert config["platforms"]["telegram"]["home_channel"]["chat_id"] == "1001"
+    assert config["model"] == {"default": "chat"}
+
+
+def test_only_named_shared_values_are_copied(tmp_path, overlay):
+    out = staged(tmp_path, overlay, extra='[services]\nshared_env = ["SEARCH_KEY"]')
+    env = new_agent.read_env(out / "hermes.env")
+    assert env["SEARCH_KEY"] == "search" and env["MODEL_KEY"] == "key-one"
+    assert "PRIVATE_KEY" not in env
+
+
+def test_unknown_shared_value_stops_the_build(tmp_path, overlay):
+    with pytest.raises(SystemExit, match="NOT_THERE"):
+        staged(tmp_path, overlay, extra='[services]\nshared_env = ["NOT_THERE"]')
+
+
+def test_identity_and_first_run_skill_are_included(tmp_path, overlay):
+    out = staged(tmp_path, overlay)
+    soul = (out / "SOUL.md").read_text()
+    assert "Example Owner" in soul and "{" not in soul
+    assert (out / "skills/getting-started/SKILL.md").exists()
+    assert not (out / "skills/example/.usage.json").exists()
+
+
+def test_restic_password_is_kept_and_reused(tmp_path):
+    spec = new_agent.specs.load(write(tmp_path))
+    first = new_agent.restic_password(spec)
+    assert first and new_agent.restic_password(spec) == first
+    assert (tmp_path / "one.restic-password").stat().st_mode & 0o077 == 0

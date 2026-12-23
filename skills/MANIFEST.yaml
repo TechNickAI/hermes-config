@@ -11,7 +11,7 @@
 #   use_when              the trigger conditions, for selective installation
 _generated_by: scripts/generate_manifest.py
 _do_not_edit: Regenerate with `python scripts/generate_manifest.py`; CI checks it.
-count: 27
+count: 28
 skills:
 - name: address-pr-comments
   version: 2.0.6
@@ -98,6 +98,21 @@ skills:
   - prompt-injection
   - productivity
   path: skills/email-steward
+- name: getting-started
+  version: 1.0.0
+  scope: solo
+  summary: Use when your owner is new, says hello for the first time, or asks how to set you up, what you can do, or to continue setup.
+  use_when: your owner is new, says hello for the first time, or asks how to set you up, what you can do, or to continue setup. Walks them through a first conversation one step at a time and picks up where it stopped.
+  requires: []
+  works_out_of_the_box: true
+  tags:
+  - onboarding
+  - first-run
+  - setup
+  - soul
+  - user-profile
+  - telegram
+  path: skills/getting-started
 - name: google-docs
   version: 1.0.0
   scope: solo
