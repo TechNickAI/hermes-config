@@ -5,7 +5,7 @@ One copy per person. The [README](README.md) explains the steps.
 ## Decide first (operator)
 
 - [ ] Where it runs: its own server, a server shared with someone they trust, or their
-      own computer. The scripts here build Linux servers only.
+      own Mac.
 - [ ] The owner's numeric Telegram ID. If they do not have one, they install Telegram
       and message you first.
 - [ ] Their timezone, and what they like to be called.
@@ -22,6 +22,8 @@ One copy per person. The [README](README.md) explains the steps.
 - [ ] Picture invitation made, if you offer one.
 - [ ] `validate`, `host`, `build` and `check` all pass.
 - [ ] `check` passes again after a reboot.
+- [ ] On a Mac: the owner is there to type their password, FileVault is decided, and
+      they have clicked Allow for one Desktop file.
 
 ## Hand over
 

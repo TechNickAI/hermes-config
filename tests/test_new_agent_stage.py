@@ -97,3 +97,39 @@ def test_restic_password_is_kept_and_reused(tmp_path):
     first = new_agent.restic_password(spec)
     assert first and new_agent.restic_password(spec) == first
     assert (tmp_path / "one.restic-password").stat().st_mode & 0o077 == 0
+
+
+def mac_spec(tmp_path, name="one"):
+    path = write(tmp_path, name=name)
+    path.write_text(path.read_text().replace("[host]\n", '[host]\nkind = "mac"\n').replace(
+        'hostname = "home.example.com"\n', ""))
+    return path
+
+
+def test_a_mac_gets_mac_scripts_facts_and_backup_paths(tmp_path, overlay):
+    out = tmp_path / "stage"
+    out.mkdir()
+    new_agent.stage(new_agent.specs.load(mac_spec(tmp_path)), overlay, out, "restic-secret")
+    assert "launchctl" in (out / "agent_setup.sh").read_text()
+    facts = (out / "host.md").read_text()
+    assert "own Mac" in facts and "osascript" in facts and "Runs the server" not in facts
+    assert "looks after the Mac" in (out / "SOUL.md").read_text()
+    assert 'SOURCES="$HOME/.hermes"' in (out / "backup/backup.conf").read_text()
+
+
+def test_a_server_keeps_its_own_scripts_facts_and_backup_paths(tmp_path, overlay):
+    out = staged(tmp_path, overlay)
+    assert "systemctl" in (out / "agent_setup.sh").read_text()
+    facts = (out / "host.md").read_text()
+    assert "Runs the server: Example Operator" in facts and "osascript" not in facts
+    assert 'SOURCES="/home/one/.hermes /srv/agents/one/profile"' in (out / "backup/backup.conf").read_text()
+
+
+def test_a_mac_holds_one_agent_and_host_kind_is_checked(tmp_path):
+    pair = [new_agent.specs.load(mac_spec(tmp_path, name)) for name in ("one", "two")]
+    with pytest.raises(new_agent.specs.SpecError, match="one agent"):
+        new_agent.specs.check_together(pair)
+    path = mac_spec(tmp_path)
+    path.write_text(path.read_text().replace('kind = "mac"', 'kind = "windows"'))
+    with pytest.raises(new_agent.specs.SpecError, match="host.kind"):
+        new_agent.specs.load(path)

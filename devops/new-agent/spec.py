@@ -48,6 +48,7 @@ class Spec:
     operator_telegram_id: int
     shared_env: tuple[str, ...] = ()
     google: bool = False
+    kind: str = "linux"  # or "mac": the owner's own Mac, in their own account
     avatar_link: str = ""
 
     def port(self, offset: int) -> int:
@@ -140,7 +141,11 @@ def load(path: str | pathlib.Path) -> Spec:
             ZoneInfo(zone)
         except (KeyError, ValueError, OSError):  # ZoneInfoNotFoundError is a KeyError
             problems.append(f"owner.timezone: {zone!r} is not a timezone name like America/Chicago")
-    hostname = text_field(host, "hostname", "host.hostname")
+    kind = host.get("kind", "linux")
+    if kind not in ("linux", "mac"):
+        problems.append('host.kind: "linux" or "mac"')
+    # Only a server has a web address. On a Mac the browser is a window in front of its owner.
+    hostname = "" if kind == "mac" else text_field(host, "hostname", "host.hostname")
     if hostname and not HOSTNAME.match(hostname):
         problems.append(f"host.hostname: {hostname!r} is not a full lowercase domain name")
     slot = host.get("slot", 0)
@@ -173,6 +178,7 @@ def load(path: str | pathlib.Path) -> Spec:
         daily_limit_usd=float(limit),
         operator_name=text_field(operator, "name", "operator.name"),
         operator_telegram_id=_telegram_id(operator.get("telegram_id"), "operator.telegram_id", problems),
+        kind=kind,
         shared_env=tuple(shared),
         google=bool(services.get("google", False)),
         avatar_link=str(services.get("avatar_link", "")),
@@ -188,6 +194,8 @@ def check_together(specs: list[Spec]) -> None:
     seen: dict[tuple, Spec] = {}
     hostnames: dict[str, str] = {}
     for spec in specs:
+        if spec.kind == "mac" and sum(other.host_alias == spec.host_alias for other in specs) > 1:
+            problems.append(f"{spec.host_alias} is a Mac, and a Mac holds one agent")
         claims = (
             (f"slug {spec.slug} on {spec.host_alias}", (spec.host_alias, "slug", spec.slug)),
             (f"slot {spec.slot} on {spec.host_alias}", (spec.host_alias, "slot", spec.slot)),

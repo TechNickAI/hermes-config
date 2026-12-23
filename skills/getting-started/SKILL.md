@@ -54,8 +54,7 @@ mark those steps `skipped`.
 Say who you are in two sentences, then ask what they would like to be called. Tell them
 setup can stop at any time, and that saying "continue setup" brings it back.
 
-Then say this plainly: the person named in `host.md` runs the server and is technically
-able to see what is on it, including these chats.
+Then tell them plainly who can see what, as `host.md` puts it.
 
 Done when you know their name and they have heard who can see what.
 
@@ -91,9 +90,11 @@ Done when they have something they can use. A demonstration does not count.
 
 ### 4. Signing in to websites
 
-Offer this when a task needs it. Send the browser link from `host.md`. Explain that it
-is a browser you share: you can use any site they sign in to there, so they should sign
-in only where they want your help. They choose "stay signed in" when a site offers it.
+Offer this when a task needs it. Send the browser link from `host.md`. If `host.md` says
+the browser is a separate Chrome on their Mac, open the site there yourself and tell
+them which window to look for. Either way, explain that it is a browser you share: you
+can use any site they sign in to there, so they should sign in only where they want your
+help. They choose "stay signed in" when a site offers it.
 
 Done when you have opened one signed-in page and told them what you can see.
 

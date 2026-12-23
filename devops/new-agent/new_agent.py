@@ -34,6 +34,7 @@ sys.path.insert(0, str(HERE))
 import spec as specs
 
 REPO_ROOT = HERE.parent.parent
+SCRIPTS = {"linux": ("host_setup.sh", "agent_setup.sh"), "mac": ("mac_host_setup.sh", "mac_agent_setup.sh")}
 IGNORE = shutil.ignore_patterns("__pycache__", ".git", ".usage.json*", ".curator_*", ".hub", ".archive", ".locks")
 
 
@@ -83,10 +84,30 @@ def render_env(spec: specs.Spec, settings: dict, shared: dict[str, str]) -> dict
 
 
 def host_facts(spec: specs.Spec) -> str:
+    owner, operator = spec.owner_name, spec.operator_name
+    if spec.kind == "mac":
+        where = [
+            f"Runs on: {owner}'s own Mac, in {owner}'s account, so you can reach the files on it",
+            f"Helps with technical problems: {operator}",
+            f"Who can see what: this runs on {owner}'s Mac. {operator} keeps the backups, which include "
+            "these chats, and could technically read them",
+            "Shared browser: a separate Chrome on this Mac. Open a page and its window appears on the "
+            "Mac's screen, where the owner signs in",
+            "Permissions: the first time you open Desktop, Documents or Downloads, macOS asks on the "
+            "Mac's screen, and calls you \"osascript\". Tell the owner that name before you do it, and "
+            "that you wait until they answer. An unanswered question can count as a no, and macOS does not ask "
+            "again: the fix is System Settings, Privacy & Security, Files & Folders, osascript",
+        ]
+    else:
+        where = [
+            f"Runs the server: {operator}",
+            f"Who can see what: {operator} runs the server and could technically see everything on it, "
+            "including these chats",
+        ]
     facts = [
-        f"Owner: {spec.owner_name}",
+        f"Owner: {owner}",
         f"Your name: {spec.agent_name}",
-        f"Runs the server: {spec.operator_name}",
+        *where,
         f"Google is ready to connect: {'yes' if spec.google else 'no'}",
     ]
     if spec.avatar_link:
@@ -107,18 +128,20 @@ def stage(spec: specs.Spec, overlay: pathlib.Path, out: pathlib.Path, restic_pas
     env = render_env(spec, settings, read_env(overlay / "shared.env"))
     (out / "hermes.env").write_text("".join(f"{k}={v}\n" for k, v in env.items()))
     preamble = overlay / "preamble.md"
-    soul = (HERE / "SOUL.template.md").read_text().format(**vars(spec))
+    soul = (HERE / "SOUL.template.md").read_text().format(**vars(spec), place="Mac" if spec.kind == "mac" else "server")
     (out / "SOUL.md").write_text((preamble.read_text() + "\n" if preamble.exists() else "") + soul)
     (out / "host.md").write_text(host_facts(spec))
     shutil.copy(HERE / "tab_reaper.py", out / "tab_reaper.py")
-    shutil.copy(HERE / "agent_setup.sh", out / "agent_setup.sh")
+    shutil.copy(HERE / SCRIPTS[spec.kind][1], out / "agent_setup.sh")
     for kind in ("skills", "plugins", "backup"):
         shutil.copytree(overlay / kind, out / kind, ignore=IGNORE)
     shutil.copytree(HERE / "plugins", out / "plugins", ignore=IGNORE, dirs_exist_ok=True)
     shutil.copytree(REPO_ROOT / "skills/getting-started", out / "skills/getting-started", dirs_exist_ok=True)
     (out / "backup/restic-password").write_text(restic_password)
+    # The backup script sources this file on the Mac, where $HOME becomes the owner's home.
+    sources = "$HOME/.hermes" if spec.kind == "mac" else f"{spec.home}/.hermes /srv/agents/{spec.slug}/profile"
     conf = spec.backup_env_file.read_text().rstrip() + (
-        f'\nAGENT={spec.slug}\nSOURCES="{spec.home}/.hermes /srv/agents/{spec.slug}/profile"\n'
+        f'\nAGENT={spec.slug}\nSOURCES="{sources}"\n'
         'EXTRA_EXCLUDES="*/hermes-agent */installs */tools */lsp */audio_cache */image_cache */Cache*"\n'
     )
     (out / "backup/backup.conf").write_text(conf)
@@ -139,7 +162,8 @@ def ssh(spec: specs.Spec, command: str, **kwargs) -> subprocess.CompletedProcess
 
 
 def build(spec: specs.Spec, overlay: pathlib.Path) -> int:
-    remote = f"/root/new-agent-{spec.slug}"
+    mac = spec.kind == "mac"
+    remote = f"{'.' if mac else '/root/'}new-agent-{spec.slug}"  # on a Mac, inside the owner's home
     with tempfile.TemporaryDirectory() as temporary:
         out = pathlib.Path(temporary)
         stage(spec, overlay, out, restic_password(spec))
@@ -148,7 +172,21 @@ def build(spec: specs.Spec, overlay: pathlib.Path) -> int:
     # Secrets travel on stdin, never in a command line, and the stage is always removed.
     inner = (f"set -e; umask 077; rm -rf {remote}; mkdir {remote}; trap 'rm -rf {remote}' EXIT; "
              f"tar -C {remote} -xzf -; bash {remote}/agent_setup.sh {remote}")
-    return ssh(spec, f"sudo -n bash -c {shlex.quote(inner)}", input=archive).returncode
+    return ssh(spec, f"{'' if mac else 'sudo -n '}bash -c {shlex.quote(inner)}", input=archive).returncode
+
+
+def prepare_host(spec: specs.Spec) -> int:
+    script = (HERE / SCRIPTS[spec.kind][0]).read_bytes()
+    if spec.kind == "linux":
+        command = f"sudo -n bash -s -- {shlex.quote(spec.hostname.split('.')[0])} {shlex.quote(spec.timezone)}"
+        return ssh(spec, command, input=script).returncode
+    # The owner types their Mac password, so the script cannot also arrive on stdin.
+    copied = ssh(spec, "umask 077; cat > .new-agent-host.sh", input=script)
+    if copied.returncode:
+        return copied.returncode
+    terminal = ["-t"] if sys.stdin.isatty() else []
+    run = "bash .new-agent-host.sh; code=$?; rm -f .new-agent-host.sh; exit $code"
+    return subprocess.run(["ssh", *terminal, spec.host_alias, run], check=False).returncode
 
 
 def main() -> int:
@@ -170,12 +208,12 @@ def main() -> int:
         parser.error("build needs --overlay")
     for spec in loaded:
         if args.action == "host":
-            command = f"sudo -n bash -s -- {shlex.quote(spec.hostname.split('.')[0])} {shlex.quote(spec.timezone)}"
-            code = ssh(spec, command, input=(HERE / "host_setup.sh").read_bytes()).returncode
+            code = prepare_host(spec)
         elif args.action == "build":
             code = build(spec, args.overlay.expanduser())
         else:
-            command = f"sudo -n python3 - {spec.slug} {spec.hostname} {spec.cdp_port} {spec.browser_port}"
+            root = "" if spec.kind == "mac" else "sudo -n "
+            command = f"{root}python3 - {spec.slug} {spec.hostname or '-'} {spec.cdp_port} {spec.browser_port}"
             code = ssh(spec, command, input=(HERE / "check.py").read_bytes()).returncode
         if code:
             return code

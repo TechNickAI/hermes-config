@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Check one installed agent on its own host, as root. Prints PASS or FAIL per line.
+"""Check one installed agent on its own host: as root on a server, as the owner on a Mac.
 
     check.py <slug> <hostname> <cdp-port> <browser-port>
 
-Every check exercises the thing itself. Exit 1 if anything failed.
+Prints PASS or FAIL per line. Every check exercises the thing itself. Exit 1 if anything failed.
 """
 
 import json
+import os
 import pathlib
 import pwd
 import stat
@@ -16,14 +17,17 @@ import tempfile
 import urllib.request
 
 SLUG, HOSTNAME, CDP, SCREEN = sys.argv[1:5]
-USER = pwd.getpwnam(SLUG)
+MAC = sys.platform == "darwin"
+USER = pwd.getpwuid(os.getuid()) if MAC else pwd.getpwnam(SLUG)
 HOME = pathlib.Path(USER.pw_dir)
 HH = HOME / ".hermes"
 failed = 0
+if MAC:
+    os.environ["PATH"] = f"{HOME}/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
 
 def run(*command, user=None, timeout=120):
-    if user:
+    if user and not MAC:
         uid = pwd.getpwnam(user).pw_uid
         command = ("runuser", "-u", user, "--", "env", f"XDG_RUNTIME_DIR=/run/user/{uid}", *command)
     try:
@@ -42,8 +46,12 @@ def status(url, *extra):
     return run("curl", "-s", "-o", "/dev/null", "-m", "20", "-w", "%{http_code}", *extra, url).stdout
 
 
-unit = run("systemctl", "--user", "show", "hermes-gateway", "-p", "ActiveState,NRestarts,MainPID", user=SLUG).stdout
-report("gateway is running", "ActiveState=active" in unit, unit)
+if MAC:
+    unit = run("launchctl", "print", f"gui/{os.getuid()}/ai.hermes.gateway").stdout
+    report("gateway is running", "state = running" in unit, unit[:200] or "not loaded")
+else:
+    unit = run("systemctl", "--user", "show", "hermes-gateway", "-p", "ActiveState,NRestarts,MainPID", user=SLUG).stdout
+    report("gateway is running", "ActiveState=active" in unit, unit)
 logs = "".join(p.read_text(errors="replace") for p in (HH / "logs").glob("*.log")) if (HH / "logs").is_dir() else ""
 report("gateway reached Telegram", "Connected to Telegram" in logs, "no 'Connected to Telegram' in the logs")
 
@@ -65,29 +73,44 @@ for attempt in ("answers a message", "still answers a second one"):
     report(attempt, answer.returncode == 0 and answer.stdout.strip().strip(".").lower() == "ready",
            answer.stdout[-200:] + answer.stderr[-200:])
 
-report("home folder is private", stat.S_IMODE(HOME.stat().st_mode) == 0o700)
+private = HH if MAC else HOME
+report("agent folder is private", stat.S_IMODE(private.stat().st_mode) == 0o700)
 report("secrets are private", stat.S_IMODE((HH / ".env").stat().st_mode) == 0o600)
-report("another user cannot read the home folder", run("ls", str(HH), user="nobody").returncode != 0)
 
 cdp = f"http://127.0.0.1:{CDP}/json/version"
 mine = run("curl", "-s", "-m", "10", cdp, user=SLUG)
 report("agent can drive its browser", "webSocketDebuggerUrl" in mine.stdout, mine.stdout or mine.stderr)
-others = {"nobody"} | {p.name for p in pathlib.Path("/srv/agents").iterdir()} - {SLUG}
-for other in sorted(others):
-    blocked = run("curl", "-s", "-m", "5", cdp, user=other)
-    report(f"{'another agent' if other != 'nobody' else 'another user'} cannot drive it", blocked.returncode != 0)
-screen = run("curl", "-s", "-m", "5", f"http://127.0.0.1:{SCREEN}/", user="nobody")
-report("another user cannot open its screen directly", screen.returncode != 0)
+if MAC:
+    # Opening a page is the real test: this Chrome starts with no window.
+    page = run("curl", "-s", "-m", "20", "-X", "PUT", f"http://127.0.0.1:{CDP}/json/new?about:blank").stdout
+    report("browser opens a page", '"id"' in page, page)
+    if '"id"' in page:
+        run("curl", "-s", f"http://127.0.0.1:{CDP}/json/close/{json.loads(page)['id']}")
+    for name in ("browser", "tabs", "backup"):
+        loaded = run("launchctl", "print", f"gui/{os.getuid()}/ai.hermes.agent-{name}").returncode == 0
+        report(f"{name} job is set", loaded)
+    power = run("pmset", "-g", "custom").stdout.split()
+    report("the Mac stays awake", "sleep" in power and power[power.index("sleep") + 1] == "0", " ".join(power))
+    if "FileVault is On" in run("fdesetup", "status").stdout:
+        print("NOTE  FileVault is on: after a power cut, someone must sign in before the agent is back")
+else:
+    report("another user cannot read the home folder", run("ls", str(HH), user="nobody").returncode != 0)
+    others = {"nobody"} | {p.name for p in pathlib.Path("/srv/agents").iterdir()} - {SLUG}
+    for other in sorted(others):
+        blocked = run("curl", "-s", "-m", "5", cdp, user=other)
+        report(f"{'another agent' if other != 'nobody' else 'another user'} cannot drive it", blocked.returncode != 0)
+    screen = run("curl", "-s", "-m", "5", f"http://127.0.0.1:{SCREEN}/", user="nobody")
+    report("another user cannot open its screen directly", screen.returncode != 0)
 
-page = f"https://{HOSTNAME}/{SLUG}/browser/"
-key = pathlib.Path(f"/etc/agents/{SLUG}.browser-key").read_text().strip()
-report("browser page refuses strangers", status(page) == "401", status(page))
-opened = status(page, "-H", f"Cookie: browser_{SLUG}={key}")
-report("browser page opens with the link", opened == "200", opened)
+    page = f"https://{HOSTNAME}/{SLUG}/browser/"
+    key = pathlib.Path(f"/etc/agents/{SLUG}.browser-key").read_text().strip()
+    report("browser page refuses strangers", status(page) == "401", status(page))
+    opened = status(page, "-H", f"Cookie: browser_{SLUG}={key}")
+    report("browser page opens with the link", opened == "200", opened)
 
-timers = run("systemctl", "--user", "list-timers", "--all", user=SLUG).stdout
-report("backup and tab timers are set", "agent-backup.timer" in timers and "tab-reaper.timer" in timers, timers)
-report("firewall starts at boot", run("systemctl", "is-enabled", "agents-firewall").stdout.strip() == "enabled")
+    timers = run("systemctl", "--user", "list-timers", "--all", user=SLUG).stdout
+    report("backup and tab timers are set", "agent-backup.timer" in timers and "tab-reaper.timer" in timers, timers)
+    report("firewall starts at boot", run("systemctl", "is-enabled", "agents-firewall").stdout.strip() == "enabled")
 
 backup = run("bash", str(HH / "backup/hermes-backup.sh"), "archive", user=SLUG, timeout=1800)
 state = HH / "backup/status.json"
