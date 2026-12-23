@@ -29,6 +29,12 @@ Read `$HERMES_HOME/onboarding/host.md` for the facts of this installation: the o
 name, the browser link, who runs the server, and which services are ready. Offer only
 what that file says is ready.
 
+If there is no `host.md`, nobody prepared this installation for you. During step 1, also
+ask whether this computer is theirs or someone else looks after it, and write `host.md`
+with the lines `Owner:`, `Your name:` and `Runs the server:`. Until it says otherwise,
+assume there is no shared browser link, no Google connection and no picture link, and
+mark those steps `skipped`.
+
 ## How to run it
 
 - One question or one action per message, in a few short sentences.
