@@ -133,6 +133,8 @@ def main():
     if PAIR.exists():
         prev = json.loads(PAIR.read_text())
         if prev.get("state") in ("starting", "code_ready") and time.time() - prev.get("started_at", 0) < 240:
+            if prev.get("phone_suffix") != phone[-4:]:
+                sys.exit("A code for a different number is still pending. Wait 4 minutes, then run this again.")
             if prev.get("code"):
                 print(f"Pairing code (still valid): {prev['code']}")
                 return
