@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Build a Hermes agent for one person from a spec file.
+"""Build a Hermes agent for one person from their settings file.
 
-    new_agent.py validate SPEC...
-    new_agent.py host SPEC
-    new_agent.py build SPEC --overlay DIR
-    new_agent.py check SPEC
+    new_agent.py host PERSON.toml
+    new_agent.py build PERSON.toml --overlay DIR
+    new_agent.py check PERSON.toml
 
 The overlay is a private directory outside this repo, shared by every agent you build:
     overlay.toml   repo, ref, extras, and the variable names for this agent's own keys:
@@ -26,17 +25,38 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import types
 
 import tomllib
 import yaml
 
 HERE = pathlib.Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
-import spec as specs
-
 REPO_ROOT = HERE.parent.parent
 SCRIPTS = {"linux": ("host_setup.sh", "agent_setup.sh"), "mac": ("mac_host_setup.sh", "mac_agent_setup.sh")}
 IGNORE = shutil.ignore_patterns("__pycache__", ".git", ".usage.json*", ".curator_*", ".hub", ".archive", ".locks")
+
+
+def load(path: str | pathlib.Path) -> types.SimpleNamespace:
+    """The person's settings, flattened. Files are named relative to the settings file."""
+    path = pathlib.Path(path).expanduser()
+    data = tomllib.loads(path.read_text())
+    owner, agent, host, operator = (data[name] for name in ("owner", "agent", "host", "operator"))
+    services, slot = data.get("services", {}), host.get("slot", 0)
+    files = {key: path.parent / pathlib.Path(agent[key]).expanduser()
+             for key in ("bot_token_file", "model_key_file", "search_key_file", "backup_env_file")}
+    return types.SimpleNamespace(
+        **files,
+        slug=agent["slug"], agent_name=agent["name"], agent_role=agent["role"],
+        owner_name=owner["name"], owner_telegram_id=owner["telegram_id"], timezone=owner["timezone"],
+        operator_name=operator["name"], operator_telegram_id=operator["telegram_id"],
+        support_group=operator.get("support_group", 0), support_bots=operator.get("support_bots", []),
+        kind=host.get("kind", "linux"), host_alias=host["ssh_alias"], hostname=host.get("hostname", ""),
+        # Each agent on a server gets its own ports and network.
+        cdp_port=21000 + slot * 10, browser_port=21001 + slot * 10, subnet=f"172.30.{slot}.0/24",
+        home=f"/home/{agent['slug']}",
+        shared_env=services.get("shared_env", []), google=services.get("google", False),
+        avatar_link=services.get("avatar_link", ""),
+    )
 
 
 def read_env(path: pathlib.Path) -> dict[str, str]:
@@ -44,8 +64,9 @@ def read_env(path: pathlib.Path) -> dict[str, str]:
     return {name.strip(): value.strip().strip("\"'") for name, value in pairs}
 
 
-def render_config(base: dict, spec: specs.Spec) -> dict:
+def render_config(base: dict, spec) -> dict:
     owner, operator = str(spec.owner_telegram_id), str(spec.operator_telegram_id)
+    group = str(spec.support_group or "")
     config = dict(base)
     config["timezone"] = spec.timezone
     config["browser"] = {**base.get("browser", {}), "cdp_url": f"http://127.0.0.1:{spec.cdp_port}"}
@@ -54,8 +75,8 @@ def render_config(base: dict, spec: specs.Spec) -> dict:
         **base.get("telegram", {}),
         "require_mention": True,
         "free_response_chats": f"{owner},{operator}",
-        "allowed_chats": "",
-        "group_allowed_chats": "",
+        "allowed_chats": group,
+        "group_allowed_chats": group,
     }
     home = {"platform": "telegram", "chat_id": owner, "name": f"{spec.owner_name} and {spec.agent_name}"}
     config["platforms"] = {**base.get("platforms", {}), "telegram": {"enabled": True, "home_channel": home}}
@@ -69,22 +90,25 @@ def render_config(base: dict, spec: specs.Spec) -> dict:
     return config
 
 
-def render_env(spec: specs.Spec, settings: dict, shared: dict[str, str]) -> dict[str, str]:
+def render_env(spec, settings: dict, shared: dict[str, str]) -> dict[str, str]:
     missing = [name for name in spec.shared_env if name not in shared]
     if missing:
         raise SystemExit(f"shared.env has no value for: {', '.join(missing)}")
+    users = (spec.owner_telegram_id, spec.operator_telegram_id, *spec.support_bots)
+    group = {"TELEGRAM_GROUP_ALLOWED_CHATS": str(spec.support_group)} if spec.support_group else {}
     return {
+        **group,
         **{name: shared[name] for name in spec.shared_env},
         **dict.fromkeys(settings["model_key_env"], spec.model_key_file.read_text().strip()),
         **dict.fromkeys(settings["search_key_env"], spec.search_key_file.read_text().strip()),
         "TELEGRAM_BOT_TOKEN": spec.bot_token_file.read_text().strip(),
-        "TELEGRAM_ALLOWED_USERS": f"{spec.owner_telegram_id},{spec.operator_telegram_id}",
+        "TELEGRAM_ALLOWED_USERS": ",".join(map(str, users)),
         "TELEGRAM_HOME_CHANNEL": str(spec.owner_telegram_id),
         "HERMES_GATEWAY_TOKEN": secrets.token_hex(32),
     }
 
 
-def host_facts(spec: specs.Spec) -> str:
+def host_facts(spec) -> str:
     owner, operator = spec.owner_name, spec.operator_name
     if spec.kind == "mac":
         where = [
@@ -116,7 +140,7 @@ def host_facts(spec: specs.Spec) -> str:
     return "# This installation\n\n" + "\n".join(facts) + "\n"
 
 
-def stage(spec: specs.Spec, overlay: pathlib.Path, out: pathlib.Path, restic_password: str) -> None:
+def stage(spec, overlay: pathlib.Path, out: pathlib.Path, restic_password: str) -> None:
     settings = tomllib.loads((overlay / "overlay.toml").read_text())
     build = {
         "SLUG": spec.slug, "HOSTNAME": spec.hostname, "ZONE": spec.timezone,
@@ -155,7 +179,7 @@ def stage(spec: specs.Spec, overlay: pathlib.Path, out: pathlib.Path, restic_pas
     (out / "backup/backup.conf").write_text(conf)
 
 
-def restic_password(spec: specs.Spec) -> str:
+def restic_password(spec) -> str:
     """Kept beside the operator's backup keys: losing the host must not lose the backups."""
     path = spec.backup_env_file.with_name(f"{spec.slug}.restic-password")
     if not path.exists():
@@ -164,12 +188,12 @@ def restic_password(spec: specs.Spec) -> str:
     return path.read_text().strip()
 
 
-def ssh(spec: specs.Spec, command: str, **kwargs) -> subprocess.CompletedProcess:
+def ssh(spec, command: str, **kwargs) -> subprocess.CompletedProcess:
     return subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=20", spec.host_alias, command],
                           check=False, **kwargs)
 
 
-def build(spec: specs.Spec, overlay: pathlib.Path) -> int:
+def build(spec, overlay: pathlib.Path) -> int:
     mac = spec.kind == "mac"
     remote = f"{'.' if mac else '/root/'}new-agent-{spec.slug}"  # on a Mac, inside the owner's home
     with tempfile.TemporaryDirectory() as temporary:
@@ -183,7 +207,7 @@ def build(spec: specs.Spec, overlay: pathlib.Path) -> int:
     return ssh(spec, f"{'' if mac else 'sudo -n '}bash -c {shlex.quote(inner)}", input=archive).returncode
 
 
-def prepare_host(spec: specs.Spec) -> int:
+def prepare_host(spec) -> int:
     script = (HERE / SCRIPTS[spec.kind][0]).read_bytes()
     if spec.kind == "linux":
         command = f"sudo -n bash -s -- {shlex.quote(spec.hostname.split('.')[0])} {shlex.quote(spec.timezone)}"
@@ -199,22 +223,13 @@ def prepare_host(spec: specs.Spec) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("action", choices=["validate", "host", "build", "check"])
-    parser.add_argument("specs", nargs="+")
+    parser.add_argument("action", choices=["host", "build", "check"])
+    parser.add_argument("settings", nargs="+")
     parser.add_argument("--overlay", type=pathlib.Path)
     args = parser.parse_args()
-    try:
-        loaded = [specs.load(path) for path in args.specs]
-        specs.check_together(loaded)
-    except specs.SpecError as error:
-        print(error, file=sys.stderr)
-        return 1
-    if args.action == "validate":
-        print("\n".join(f"{s.agent_name} for {s.owner_name}: ready to build" for s in loaded))
-        return 0
     if args.action == "build" and not args.overlay:
         parser.error("build needs --overlay")
-    for spec in loaded:
+    for spec in map(load, args.settings):
         if args.action == "host":
             code = prepare_host(spec)
         elif args.action == "build":

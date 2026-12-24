@@ -20,7 +20,7 @@ One copy per person. The [README](README.md) explains the steps.
 - [ ] Bot created, token saved, Threaded Mode on.
 - [ ] Chat key, memory-search key and backup login made for this agent only.
 - [ ] Picture invitation made, if you offer one.
-- [ ] `validate`, `host`, `build` and `check` all pass.
+- [ ] `host`, `build` and `check` all finish cleanly.
 - [ ] `check` passes again after a reboot.
 - [ ] On a Mac: the owner is there to type their password, FileVault is decided, and
       they have clicked Allow for one Desktop file.
