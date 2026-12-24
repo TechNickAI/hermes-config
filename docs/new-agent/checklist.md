@@ -33,7 +33,8 @@ One copy per person. The [README](README.md) explains the steps.
 
 ## Hand over
 
-- [ ] In a test group you make, the agent answers without being mentioned. Delete the group.
+- [ ] In a test group you make, the agent answers without being mentioned. Delete the
+      group.
 - [ ] The owner has the bot's link and has said hello.
 - [ ] The owner made their own group with topics and added the agent. Do not make it for
       them.

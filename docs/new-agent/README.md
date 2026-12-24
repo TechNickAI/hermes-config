@@ -19,10 +19,10 @@ The new agent teaches its own owner.
 
 Copy the [checklist](checklist.md) for each person.
 
-1. **Create the bot** with Telegram's @BotFather and save its token to a `0600` file.
-   In BotFather, turn Group Privacy off so the bot can read groups. Do not make the
-   main group yourself. The owner makes it in the first conversation, and the agent
-   moves in on its own.
+1. **Create the bot** with Telegram's @BotFather and save its token to a `0600` file. In
+   BotFather, turn Group Privacy off so the bot can read groups. Do not make the main
+   group yourself. The owner makes it in the first conversation, and the agent moves in
+   on its own.
 2. **Make two model keys.** The chat key can have a daily limit. The memory-search key
    can only do embeddings and reranking. They are separate because a router that cannot
    price an embedding call may refuse everything on a key that has a dollar limit.
@@ -35,10 +35,10 @@ Copy the [checklist](checklist.md) for each person.
    new_agent.py check person.toml
    ```
 
-5. **Reboot the server and run `check` again.** Then send the owner the bot's link.
-   The agent greets them in the private chat and walks them through making their own
-   group with topics. Once they say hello there, it makes that group its main room, and
-   the private chat only points to it. Stay until you have seen it answer them there.
+5. **Reboot the server and run `check` again.** Then send the owner the bot's link. The
+   agent greets them in the private chat and walks them through making their own group
+   with topics. Once they say hello there, it makes that group its main room, and the
+   private chat only points to it. Stay until you have seen it answer them there.
 
 ```toml
 [owner]

@@ -70,11 +70,13 @@ the hello. The owner makes the group, so it belongs to them. Send these steps:
 4. Say hello to me there.
 
 When their hello arrives in the group, run
-`$HERMES_HOME/hermes-agent/venv/bin/python scripts/set_room.py` from this skill's folder,
-in that conversation. It makes the group your main room. Do the same if they ever make a
-different group and want to use that one instead. Then carry on with setup there.
+`$HERMES_HOME/hermes-agent/venv/bin/python scripts/set_room.py` from this skill's
+folder, in that conversation. It makes the group your main room. Do the same if they
+ever make a different group and want to use that one instead. Then carry on with setup
+there.
 
-Done when the script has printed the group's name and you have answered them in the group.
+Done when the script has printed the group's name and you have answered them in the
+group.
 
 ### 2. How you should work with them
 
@@ -135,7 +137,8 @@ Done when `--status` says it is authenticated and you have named one chat you ca
 
 ### 7. Keeping conversations separate
 
-Do step 1b first if `host.md` has no Room line. Skip this step if they do not want a group.
+Do step 1b first if `host.md` has no Room line. Skip this step if they do not want a
+group.
 
 You talk in a Telegram group with topics. Each topic remembers its own thread, and what
 you know about the owner is shared by all of them. Explain it with their own life as the
