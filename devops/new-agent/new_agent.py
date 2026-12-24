@@ -56,6 +56,7 @@ def load(path: str | pathlib.Path) -> types.SimpleNamespace:
         cdp_port=21000 + slot * 10, browser_port=21001 + slot * 10, subnet=f"172.30.{slot}.0/24",
         home=f"/home/{agent['slug']}",
         shared_env=services.get("shared_env", []), google=services.get("google", False),
+        whatsapp=services.get("whatsapp", True),
         avatar_link=services.get("avatar_link", ""),
     )
 
@@ -146,6 +147,7 @@ def host_facts(spec) -> str:
         f"Room link: https://t.me/c/{str(spec.room).removeprefix('-100')}/1",
         *where,
         f"Google is ready to connect: {'yes' if spec.google else 'no'}",
+        f"WhatsApp is ready to connect: {'yes' if spec.whatsapp else 'no'}",
     ]
     if spec.avatar_link:
         facts.append(f"Picture link: {spec.avatar_link}")
@@ -179,6 +181,10 @@ def stage(spec, overlay: pathlib.Path, out: pathlib.Path, restic_password: str) 
         (out / "housekeeping/who.json").write_text(json.dumps(who))
     shutil.copytree(HERE / "plugins", out / "plugins", ignore=IGNORE, dirs_exist_ok=True)
     shutil.copytree(REPO_ROOT / "skills/getting-started", out / "skills/getting-started", dirs_exist_ok=True)
+    if spec.whatsapp:
+        shutil.copy(HERE / "whatsapp_setup.sh", out / "whatsapp_setup.sh")
+        (out / "whatsapp_alerts").write_text(f"telegram:{spec.operator_telegram_id}")
+        shutil.copytree(REPO_ROOT / "skills/whatsapp", out / "skills/whatsapp", ignore=IGNORE, dirs_exist_ok=True)
     if spec.google:
         client = overlay / "google-client.json"
         if not client.is_file():

@@ -71,6 +71,7 @@ support_bots = []             # optional: ids of your own agents that may call o
 [services]
 shared_env = []               # names of shared keys this agent may use
 google = false                # true needs google-client.json in the overlay, see below
+whatsapp = true               # the owner links their phone from the chat; false leaves it out
 avatar_link = ""
 ```
 

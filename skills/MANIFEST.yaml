@@ -11,7 +11,7 @@
 #   use_when              the trigger conditions, for selective installation
 _generated_by: scripts/generate_manifest.py
 _do_not_edit: Regenerate with `python scripts/generate_manifest.py`; CI checks it.
-count: 29
+count: 30
 skills:
 - name: address-pr-comments
   version: 2.0.6
@@ -480,3 +480,15 @@ skills:
   - telephony
   - calls
   path: skills/vapi-calls
+- name: whatsapp
+  version: 1.0.0
+  scope: solo
+  summary: Use when your owner wants to connect, read, search or answer WhatsApp, or when WhatsApp has stopped updating.
+  use_when: your owner wants to connect, read, search or answer WhatsApp, or when WhatsApp has stopped updating. Uses the wacli command line tool.
+  requires:
+  - wacli CLI, linked to the owner's WhatsApp
+  works_out_of_the_box: false
+  tags:
+  - whatsapp
+  - messaging
+  path: skills/whatsapp

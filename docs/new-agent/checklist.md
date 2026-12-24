@@ -37,6 +37,8 @@ One copy per person. The [README](README.md) explains the steps.
 - [ ] Add the owner to the room. The agent says hello there.
 - [ ] Be reachable for the first half hour.
 - [ ] They finish one real task. The other steps can wait.
+- [ ] Within the first week: Google and WhatsApp are each connected, or the owner said
+      no.
 
 ## A week later
 

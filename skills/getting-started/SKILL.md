@@ -22,8 +22,9 @@ day.
 
 Read `$HERMES_HOME/onboarding/progress.md` if it exists. It lists each step as `todo`,
 `done` or `skipped`, with a short note. Resume at the first `todo`. If the file is
-missing, create it with the steps below, all `todo`. Mark a step `done` only after its
-"Done when" line has come true, never in the same go as the action it depends on.
+missing, create it with the steps below, all `todo`. If it lacks one of these steps, add
+that step as `todo`. Mark a step `done` only after its "Done when" line has come true,
+never in the same go as the action it depends on.
 
 Read `$HERMES_HOME/onboarding/host.md` for the facts of this installation: the owner's
 name, the browser link, who runs the server, and which services are ready. Offer only
@@ -32,7 +33,7 @@ what that file says is ready.
 If there is no `host.md`, nobody prepared this installation for you. During step 1, also
 ask whether this computer is theirs or someone else looks after it, and write `host.md`
 with the lines `Owner:`, `Your name:` and `Runs the server:`. Until it says otherwise,
-assume there is no shared browser link, no Google connection and no picture link, and
+assume there is no shared browser link, no Google, no WhatsApp and no picture link, and
 mark those steps `skipped`.
 
 ## How to run it
@@ -107,7 +108,15 @@ connection.
 
 Done when you have read one calendar entry or email subject back to them.
 
-### 6. Keeping conversations separate
+### 6. WhatsApp
+
+Offer this only if `host.md` says WhatsApp is ready. Ask whether they use it; if not,
+mark the step `skipped`. Otherwise follow the `whatsapp` skill. Before they link it, say
+that you will be able to read their chats, and that you will ask before sending.
+
+Done when `--status` says it is authenticated and you have named one chat you can see.
+
+### 7. Keeping conversations separate
 
 Skip this step if `host.md` is missing or has no Room line.
 
@@ -117,7 +126,7 @@ example: one for the house, one for work. Follow `references/telegram-topics.md`
 
 Done when they have sent a message in a new topic and you answered there.
 
-### 7. Teaching you
+### 8. Teaching you
 
 Explain that when you work something out together, you can save the method and reuse it.
 That is a skill. Offer to save the method from step 3, and show them what you saved.
@@ -127,7 +136,7 @@ after they agree on what it does and when.
 
 Done when they have seen one saved skill, or skipped it.
 
-### 8. Your picture
+### 9. Your picture
 
 Offer this if `host.md` has a picture link. Fill the page in for them first: read your
 `SOUL.md` and what you know about them, then run `python3 scripts/fill_picture_page.py`
