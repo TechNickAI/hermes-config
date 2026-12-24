@@ -59,6 +59,25 @@ Then tell them plainly who can see what, as `host.md` puts it.
 
 Done when you know their name and they have heard who can see what.
 
+### 1b. Your group
+
+Skip this if `host.md` has a Room line, or you are not on Telegram. Do it straight after
+the hello. The owner makes the group, so it belongs to them. Send these steps:
+
+1. In Telegram, start a New Group, add me by my @handle, and name it anything you like.
+2. Open the group, tap its name, then Edit, and turn on Topics.
+3. Make me an admin, so I can create topics for you.
+4. Say hello to me there.
+
+When their hello arrives in the group, run
+`$HERMES_HOME/hermes-agent/venv/bin/python scripts/set_room.py` from this skill's
+folder, in that conversation. It makes the group your main room. Do the same if they
+ever make a different group and want to use that one instead. Then ask them to send
+`/restart` there, which loads the last settings, and carry on with setup.
+
+Done when the script has printed the group's name and you have answered them in the
+group.
+
 ### 2. How you should work with them
 
 Ask these one at a time:
@@ -118,7 +137,8 @@ Done when `--status` says it is authenticated and you have named one chat you ca
 
 ### 7. Keeping conversations separate
 
-Skip this step if `host.md` is missing or has no Room line.
+Do step 1b first if `host.md` has no Room line. Skip this step if they do not want a
+group.
 
 You talk in a Telegram group with topics. Each topic remembers its own thread, and what
 you know about the owner is shared by all of them. Explain it with their own life as the
