@@ -25,7 +25,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 HOME = Path.home()
-os.environ["PATH"] = ":".join(["/opt/homebrew/bin", "/usr/local/bin", str(HOME / ".local/bin"),
+os.environ["PATH"] = ":".join([str(HOME / ".local/bin"), "/opt/homebrew/bin", "/usr/local/bin",
                                "/usr/bin", "/bin", "/usr/sbin", "/sbin", os.environ.get("PATH", "")])
 os.environ.pop("WACLI_READONLY", None)
 MAC = platform.system() == "Darwin"

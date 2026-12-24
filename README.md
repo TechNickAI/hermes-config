@@ -112,7 +112,7 @@ Four `SOUL.md` starters: `personal-assistant`, `engineer`, `it-admin`,
 the single highest-leverage file in your setup. Copy one, then make it yours. See
 [`templates/soul/README.md`](templates/soul/README.md).
 
-### `skills/`: 29 procedural skills
+### `skills/`: 30 procedural skills
 
 Skills are markdown procedures the agent loads on demand. **A skill is just a
 directory** — `cp -r` it into `~/.hermes/skills/` and it works.
@@ -153,12 +153,13 @@ directory** — `cp -r` it into `~/.hermes/skills/` and it works.
 
 **Google Workspace**
 
-| Skill           | What it does                                                   |                 |
-| --------------- | -------------------------------------------------------------- | --------------- |
-| `gog`           | Gmail, Calendar, Drive, Contacts and Tasks, with owner sign-in | **needs setup** |
-| `google-docs`   | Create, format, and export Google Docs from markdown           | **needs setup** |
-| `google-sheets` | Build and populate Sheets from CSV, JSON, or computed tables   | **needs setup** |
-| `google-slides` | Markdown to a Slides deck via PPTX conversion and Drive import | **needs setup** |
+| Skill           | What it does                                                         |                 |
+| --------------- | -------------------------------------------------------------------- | --------------- |
+| `gog`           | Gmail, Calendar, Drive, Contacts and Tasks, with owner sign-in       | **needs setup** |
+| `whatsapp`      | Link, read and answer the owner's WhatsApp, asking before every send | **needs setup** |
+| `google-docs`   | Create, format, and export Google Docs from markdown                 | **needs setup** |
+| `google-sheets` | Build and populate Sheets from CSV, JSON, or computed tables         | **needs setup** |
+| `google-slides` | Markdown to a Slides deck via PPTX conversion and Drive import       | **needs setup** |
 
 **Research**
 

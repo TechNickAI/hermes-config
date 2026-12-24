@@ -13,7 +13,7 @@ What it does each tick:
   3. If paired but the sync daemon is not running, or has been silent past
      STALE_MIN with no connected event, or WhatsApp rejected the client (405):
      restarts the sync daemon (launchctl kickstart -k / systemctl restart).
-     On 405 it upgrades wacli first (brew upgrade on macOS).
+     On 405 it upgrades wacli first.
   4. Writes ~/.hermes/jobstate/wacli/keepalive.json (atomic).
 
 Prints only when a restart did NOT bring sync back (needs the operator), never for
@@ -32,7 +32,7 @@ from pathlib import Path
 
 HOME = Path.home()
 os.environ["PATH"] = ":".join([
-    "/opt/homebrew/bin", "/usr/local/bin", str(HOME / ".local/bin"),
+    str(HOME / ".local/bin"), "/opt/homebrew/bin", "/usr/local/bin",
     "/usr/bin", "/bin", "/usr/sbin", "/sbin", os.environ.get("PATH", "")])
 os.environ.pop("WACLI_READONLY", None)
 MAC = platform.system() == "Darwin"
@@ -74,8 +74,8 @@ def doctor():
 
 
 def daemon_pid():
-    """PID of the long-running sync process, or None."""
-    rc, out, _ = sh(["ps", "-axo", "pid=,command="] if MAC else ["ps", "-eo", "pid=,args="])
+    """PID of this user's sync process, or None. Another agent here may run its own."""
+    rc, out, _ = sh(["ps", "-ww", "-U", str(os.getuid()), "-o", "pid=", "-o", "command="])
     for line in out.splitlines():
         if re.search(r"wacli\s+sync\b.*--follow|wacli\s+sync\s*$|wacli_sync\.py", line):
             return int(line.split()[0])
@@ -140,49 +140,39 @@ def activity_age_min(d):
     return None
 
 
-def upgrade_mac():
-    sh(["brew", "trust", "openclaw/tap"], timeout=60)
-    rc, out, err = sh(["brew", "upgrade", "openclaw/tap/wacli"], timeout=600)
-    sh(["brew", "link", "--overwrite", "wacli"], timeout=60)
-    return rc
-
-
-def weekly_upgrade(st, prev):
-    """Proactive upgrade once a week: WhatsApp rejects old clients (405) and the
-    server then unlinks the device. Returns True if the binary changed."""
-    if (HOME / ".hermes/scripts/wacli_update.py").exists():
-        return False  # host has its own dedicated wacli updater job
-    if NOW - prev.get("last_upgrade_check", 0) < 7 * 86400:
-        st["last_upgrade_check"] = prev.get("last_upgrade_check", 0)
-        return False
-    st["last_upgrade_check"] = NOW
+def upgrade(st):
+    """Replace this agent's wacli with the latest release. Returns True if it changed."""
+    import hashlib
+    import io
+    import tarfile
+    import urllib.request
     before = sh([wacli(), "version"])[1].strip()
-    if MAC:
-        if not sh(["brew", "list", "--versions", "wacli"])[1].strip():
-            return False
-        upgrade_mac()
+    if MAC and "Cellar" in os.path.realpath(wacli()):  # Homebrew owns this copy
+        sh(["brew", "upgrade", "openclaw/tap/wacli"], timeout=600)
     else:
-        import hashlib, io, json as _j, tarfile, urllib.request
         try:
-            rel = _j.load(urllib.request.urlopen(
-                "https://api.github.com/repos/openclaw/wacli/releases/latest", timeout=30))
-            v = rel["tag_name"].lstrip("v")
-            if v == before.split()[-1]:
+            with urllib.request.urlopen(
+                    "https://api.github.com/repos/openclaw/wacli/releases/latest", timeout=30) as r:
+                v = json.load(r)["tag_name"].lstrip("v")
+            if v == (before.split() or [""])[-1]:
                 return False
-            arch = {"aarch64": "arm64", "x86_64": "amd64"}.get(platform.machine(), platform.machine())
-            asset = f"wacli_{v}_linux_{arch}.tar.gz"
+            arch = {"aarch64": "arm64", "arm64": "arm64", "x86_64": "amd64"}[platform.machine()]
+            asset = f"wacli_{v}_{'darwin' if MAC else 'linux'}_{arch}.tar.gz"
             base = f"https://github.com/openclaw/wacli/releases/download/v{v}/"
-            blob = urllib.request.urlopen(base + asset, timeout=120).read()
-            sums = urllib.request.urlopen(base + "checksums.txt", timeout=30).read().decode()
-            want = [l.split()[0] for l in sums.splitlines() if l.strip().endswith(asset)][0]
+            with urllib.request.urlopen(base + asset, timeout=120) as r:
+                blob = r.read()
+            with urllib.request.urlopen(base + "checksums.txt", timeout=30) as r:
+                sums = r.read().decode()
+            want = next(line.split()[0] for line in sums.splitlines() if line.strip().endswith(asset))
             if hashlib.sha256(blob).hexdigest() != want:
                 st["actions"].append("upgrade skipped: checksum mismatch")
                 return False
-            tf = tarfile.open(fileobj=io.BytesIO(blob))
-            m = [x for x in tf.getmembers() if os.path.basename(x.name) == "wacli"][0]
+            with tarfile.open(fileobj=io.BytesIO(blob)) as tar:
+                member = next(m for m in tar.getmembers() if os.path.basename(m.name) == "wacli")
+                data = tar.extractfile(member).read()
             dst = Path(wacli())
             tmp = dst.with_suffix(".new")
-            tmp.write_bytes(tf.extractfile(m).read())
+            tmp.write_bytes(data)
             tmp.chmod(0o755)
             tmp.replace(dst)
         except Exception as e:  # noqa: BLE001
@@ -191,8 +181,18 @@ def weekly_upgrade(st, prev):
     after = sh([wacli(), "version"])[1].strip()
     if after != before:
         st["actions"].append(f"upgraded wacli {before} -> {after}")
-        return True
-    return False
+    return after != before
+
+
+def weekly_upgrade(st, prev):
+    """WhatsApp rejects old clients and then unlinks them, so update before that happens."""
+    if (HOME / ".hermes/scripts/wacli_update.py").exists():
+        return False  # this computer has its own updater job
+    if NOW - prev.get("last_upgrade_check", 0) < 7 * 86400:
+        st["last_upgrade_check"] = prev.get("last_upgrade_check", 0)
+        return False
+    st["last_upgrade_check"] = NOW
+    return upgrade(st)
 
 
 def main():
@@ -253,8 +253,7 @@ def main():
     if outdated:
         reason = "WhatsApp rejected this wacli version (405 client outdated)"
         st["last_upgrade_at"] = NOW
-        if MAC:
-            st["actions"].append(f"brew upgrade rc={upgrade_mac()}")
+        upgrade(st)
     elif pid is None:
         reason = "sync daemon not running"
     elif age is not None and age > STALE_MIN and NOW - prev.get("last_stale_restart_at", 0) > 6 * 3600:
