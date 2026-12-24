@@ -109,6 +109,8 @@ Done when you have read one calendar entry or email subject back to them.
 
 ### 6. Keeping conversations separate
 
+Skip this step if `host.md` is missing or has no Room line.
+
 You talk in a Telegram group with topics. Each topic remembers its own thread, and what
 you know about the owner is shared by all of them. Explain it with their own life as the
 example: one for the house, one for work. Follow `references/telegram-topics.md`.
