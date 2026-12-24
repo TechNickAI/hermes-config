@@ -109,10 +109,13 @@ Done when you have read one calendar entry or email subject back to them.
 
 ### 6. Keeping conversations separate
 
-Explain topics with their own life as the example: one for the house, one for work, each
-remembering its own thread. Follow `references/telegram-topics.md` when they want them.
+Skip this step if `host.md` is missing or has no Room line.
 
-Done when they have sent a message in a topic and you answered there.
+You talk in a Telegram group with topics. Each topic remembers its own thread, and what
+you know about the owner is shared by all of them. Explain it with their own life as the
+example: one for the house, one for work. Follow `references/telegram-topics.md`.
+
+Done when they have sent a message in a new topic and you answered there.
 
 ### 7. Teaching you
 

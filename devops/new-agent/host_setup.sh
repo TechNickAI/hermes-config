@@ -31,7 +31,7 @@ step "packages"
 APT=(apt-get -qq -o DPkg::Lock::Timeout=300)
 "${APT[@]}" update
 "${APT[@]}" install -y ca-certificates curl gnupg git jq sqlite3 socat ffmpeg pandoc ripgrep fd-find bat \
-  restic fail2ban unattended-upgrades docker.io caddy nftables python3-yaml build-essential >/dev/null
+  restic gh fail2ban unattended-upgrades docker.io caddy nftables python3-yaml build-essential >/dev/null
 # So an agent can look at the documents it makes before handing them over.
 "${APT[@]}" install -y --no-install-recommends libreoffice-writer-nogui libreoffice-calc-nogui \
   libreoffice-impress-nogui poppler-utils fonts-liberation >/dev/null
@@ -91,6 +91,24 @@ if [ ! -x "/usr/local/lib/gogcli-$GOG/gog" ]; then
   rm -rf "$GOG_WORK"
 fi
 ln -sfn "gogcli-$GOG" /usr/local/lib/gogcli
+
+step "WhatsApp and video tools"
+WACLI=0.28.0
+case "$(dpkg --print-architecture)" in
+  arm64) WACLI_ARCH=arm64 WACLI_SHA=3cd1781b70980b78e0f1086b11fed28db6193311870ccf1118520a6d87ee1521 YTDLP=yt-dlp_linux_aarch64 ;;
+  amd64) WACLI_ARCH=amd64 WACLI_SHA=cda688e7381c047c7cb2d4ad1dcedb8f52c91ad3086ea8a5f3a7a2ba77f01e1d YTDLP=yt-dlp_linux ;;
+esac
+if [[ "$(/usr/local/bin/wacli --version 2>/dev/null)" != *"$WACLI"* ]]; then
+  WORK="$(mktemp -d)"
+  curl -fsSL -o "$WORK/wacli.tar.gz" \
+    "https://github.com/openclaw/wacli/releases/download/v$WACLI/wacli_${WACLI}_linux_$WACLI_ARCH.tar.gz"
+  echo "$WACLI_SHA  $WORK/wacli.tar.gz" | sha256sum -c - >/dev/null
+  tar -C "$WORK" -xzf "$WORK/wacli.tar.gz"
+  install -m 755 "$(find "$WORK" -type f -name wacli)" /usr/local/bin/wacli
+  rm -rf "$WORK"
+fi
+curl -fsSL -o /usr/local/bin/yt-dlp "https://github.com/yt-dlp/yt-dlp/releases/latest/download/$YTDLP"
+chmod 755 /usr/local/bin/yt-dlp
 
 step "new home folders are private"
 sed -i 's/^HOME_MODE.*/HOME_MODE 0700/' /etc/login.defs

@@ -57,14 +57,14 @@ report("gateway reached Telegram", "Connected to Telegram" in logs, "no 'Connect
 
 token = next(line.split("=", 1)[1].strip() for line in (HH / ".env").read_text().splitlines()
              if line.startswith("TELEGRAM_BOT_TOKEN="))
+home = next(line.split("=", 1)[1].strip() for line in (HH / ".env").read_text().splitlines()
+            if line.startswith("TELEGRAM_HOME_CHANNEL="))
 try:
-    with urllib.request.urlopen(f"https://api.telegram.org/bot{token}/getMe", timeout=20) as response:
-        bot = json.load(response)["result"]
-    topics = bool(bot.get("has_topics_enabled") and bot.get("allows_users_to_create_topics"))
-    detail = "in the BotFather mini app: the bot, Bot Settings, Threads Settings, Threaded Mode"
+    with urllib.request.urlopen(f"https://api.telegram.org/bot{token}/getChat?chat_id={home}", timeout=20) as response:
+        room, detail = json.load(response)["result"].get("is_forum") is True, "the room is not a group with topics"
 except OSError as error:  # never print the URL, it holds the token
-    topics, detail = False, f"could not ask Telegram ({type(error).__name__})"
-report("topics can be used in the private chat", topics, detail)
+    room, detail = False, f"the bot cannot see its room ({type(error).__name__})"
+report("room is a group with topics", room, detail)
 
 # Twice on purpose: a spending limit can accept the first call and refuse everything after it.
 for attempt in ("answers a message", "still answers a second one"):
