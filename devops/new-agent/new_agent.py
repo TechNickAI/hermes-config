@@ -46,6 +46,7 @@ def read_env(path: pathlib.Path) -> dict[str, str]:
 
 def render_config(base: dict, spec: specs.Spec) -> dict:
     owner, operator = str(spec.owner_telegram_id), str(spec.operator_telegram_id)
+    group = str(spec.support_group or "")
     config = dict(base)
     config["timezone"] = spec.timezone
     config["browser"] = {**base.get("browser", {}), "cdp_url": f"http://127.0.0.1:{spec.cdp_port}"}
@@ -54,8 +55,8 @@ def render_config(base: dict, spec: specs.Spec) -> dict:
         **base.get("telegram", {}),
         "require_mention": True,
         "free_response_chats": f"{owner},{operator}",
-        "allowed_chats": "",
-        "group_allowed_chats": "",
+        "allowed_chats": group,
+        "group_allowed_chats": group,
     }
     home = {"platform": "telegram", "chat_id": owner, "name": f"{spec.owner_name} and {spec.agent_name}"}
     config["platforms"] = {**base.get("platforms", {}), "telegram": {"enabled": True, "home_channel": home}}
@@ -73,12 +74,15 @@ def render_env(spec: specs.Spec, settings: dict, shared: dict[str, str]) -> dict
     missing = [name for name in spec.shared_env if name not in shared]
     if missing:
         raise SystemExit(f"shared.env has no value for: {', '.join(missing)}")
+    users = (spec.owner_telegram_id, spec.operator_telegram_id, *spec.support_bots)
+    group = {"TELEGRAM_GROUP_ALLOWED_CHATS": str(spec.support_group)} if spec.support_group else {}
     return {
+        **group,
         **{name: shared[name] for name in spec.shared_env},
         **dict.fromkeys(settings["model_key_env"], spec.model_key_file.read_text().strip()),
         **dict.fromkeys(settings["search_key_env"], spec.search_key_file.read_text().strip()),
         "TELEGRAM_BOT_TOKEN": spec.bot_token_file.read_text().strip(),
-        "TELEGRAM_ALLOWED_USERS": f"{spec.owner_telegram_id},{spec.operator_telegram_id}",
+        "TELEGRAM_ALLOWED_USERS": ",".join(map(str, users)),
         "TELEGRAM_HOME_CHANNEL": str(spec.owner_telegram_id),
         "HERMES_GATEWAY_TOKEN": secrets.token_hex(32),
     }

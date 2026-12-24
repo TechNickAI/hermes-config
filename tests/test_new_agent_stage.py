@@ -146,3 +146,14 @@ def test_google_is_staged_only_when_asked_for_and_needs_a_client(tmp_path, overl
     assert (out / "google/client.json").exists() and (out / "google/setup.sh").exists()
     assert (out / "skills/gog/SKILL.md").exists()
     assert "Google is ready to connect: yes" in (out / "host.md").read_text()
+
+
+def test_support_group_reaches_the_gateway_and_keeps_mentions(tmp_path, overlay):
+    group = "support_group = -3003\nsupport_bots = [4004]\n"
+    out = staged(tmp_path, overlay, extra=group)
+    telegram = yaml.safe_load((out / "config.yaml").read_text())["telegram"]
+    env = new_agent.read_env(out / "hermes.env")
+    assert telegram["allowed_chats"] == telegram["group_allowed_chats"] == "-3003"
+    assert telegram["require_mention"] is True and "-3003" not in telegram["free_response_chats"]
+    assert env["TELEGRAM_GROUP_ALLOWED_CHATS"] == "-3003"
+    assert env["TELEGRAM_ALLOWED_USERS"] == "1001,2002,4004"

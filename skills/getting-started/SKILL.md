@@ -4,7 +4,7 @@ description: >
   Use when your owner is new, says hello for the first time, or asks how to set you up,
   what you can do, or to continue setup. Walks them through a first conversation one
   step at a time and picks up where it stopped.
-version: 1.0.0
+version: 1.1.0
 license: MIT
 metadata:
   hermes:
@@ -126,10 +126,16 @@ Done when they have seen one saved skill, or skipped it.
 
 ### 8. Your picture
 
-Offer this if `host.md` has a picture link. They design it there, tap **Use this one**,
-and tell you when they have chosen. Then set it yourself with
-`python3 scripts/set_picture.py` from this skill's folder. If they would rather send you
-a picture, convert it to JPG and pass the file to the same script.
+Offer this if `host.md` has a picture link. Fill the page in for them first: read your
+`SOUL.md` and what you know about them, then run `python3 scripts/fill_picture_page.py`
+from this skill's folder with what you help with (`--purpose`), three words for your
+character (`--vibe`), and any colors they love (`--colors`). An image service receives
+these, so describe the look and leave out private facts about them. Then send the link
+and say it is already filled in and every answer can be changed.
+
+They design it there, tap **Use this one**, and tell you when they have chosen. Then set
+it yourself with `python3 scripts/set_picture.py` from this skill's folder. If they
+would rather send you a picture, convert it to JPG and pass the file to the same script.
 
 Done when the new picture shows in the chat.
 

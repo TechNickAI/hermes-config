@@ -50,6 +50,8 @@ class Spec:
     google: bool = False
     kind: str = "linux"  # or "mac": the owner's own Mac, in their own account
     avatar_link: str = ""
+    support_group: int = 0  # Telegram group shared by owner, operator and agent; 0 for none
+    support_bots: tuple[int, ...] = ()  # other agents in that group that may call on this one
 
     def port(self, offset: int) -> int:
         return FIRST_PORT + self.slot * PORTS_PER_AGENT + offset
@@ -161,6 +163,15 @@ def load(path: str | pathlib.Path) -> Spec:
         problems.append("services.shared_env: a list of variable NAMES to copy from the operator's env file")
         shared = []
 
+    support_group = operator.get("support_group", 0)
+    if isinstance(support_group, bool) or not isinstance(support_group, int) or support_group > 0:
+        problems.append("operator.support_group: a group id, which is a negative number")
+    support_bots = operator.get("support_bots", [])
+    if not isinstance(support_bots, list):
+        problems.append("operator.support_bots: a list of numeric bot ids")
+        support_bots = []
+    support_bots = [_telegram_id(bot, "operator.support_bots", problems) for bot in support_bots]
+
     spec = Spec(
         slug=slug,
         owner_name=text_field(owner, "name", "owner.name"),
@@ -182,6 +193,8 @@ def load(path: str | pathlib.Path) -> Spec:
         shared_env=tuple(shared),
         google=bool(services.get("google", False)),
         avatar_link=str(services.get("avatar_link", "")),
+        support_group=support_group,
+        support_bots=tuple(support_bots),
     )
     if problems:
         raise SpecError(problems)

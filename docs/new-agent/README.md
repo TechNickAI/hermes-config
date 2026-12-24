@@ -64,6 +64,8 @@ slot = 0                      # different for each agent on the same server
 [operator]
 name = "Example Operator"
 telegram_id = 2002
+support_group = 0             # optional: id of a Telegram group you share with the owner
+support_bots = []             # optional: ids of your own agents that may call on this one there
 
 [services]
 shared_env = []               # names of shared keys this agent may use
