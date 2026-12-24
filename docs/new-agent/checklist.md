@@ -10,7 +10,7 @@ One copy per person. The [README](README.md) explains the steps.
       and message you first.
 - [ ] Their timezone, and what they like to be called.
 - [ ] A working name for the agent.
-- [ ] A daily spending limit.
+- [ ] Whether to set a daily spending limit. The default is none.
 - [ ] Which shared services it may use, and whether it may connect to Google.
 - [ ] What you will tell them about privacy: whoever runs the server can technically see
       what is on it.
@@ -44,4 +44,4 @@ One copy per person. The [README](README.md) explains the steps.
 
 - [ ] They used it without being reminded. If not, ask what got in the way.
 - [ ] `check` still passes and the latest backup is recent.
-- [ ] Spending is well inside the limit.
+- [ ] Spending looks normal, and is well inside any limit you set.

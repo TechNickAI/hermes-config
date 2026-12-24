@@ -78,7 +78,9 @@ def render_config(base: dict, spec) -> dict:
         **base.get("telegram", {}),
         "require_mention": True,
         "free_response_chats": f"{room},{owner},{operator}",
-        "allowed_chats": groups,
+        # Empty means any group: the owner can add the agent anywhere and tag it.
+        # Outside these two groups it still answers only the people in TELEGRAM_ALLOWED_USERS.
+        "allowed_chats": "",
         "group_allowed_chats": groups,
         "channel_overrides": {
             **base.get("telegram", {}).get("channel_overrides", {}),
