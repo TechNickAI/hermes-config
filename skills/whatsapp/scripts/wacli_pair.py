@@ -129,14 +129,17 @@ def main():
     if len(phone) < 8:
         sys.exit("Give the full phone number with country code, e.g. +15551234567")
     SD.mkdir(parents=True, exist_ok=True)
+    running = False
     if PAIR.exists():
         prev = json.loads(PAIR.read_text())
         if prev.get("state") in ("starting", "code_ready") and time.time() - prev.get("started_at", 0) < 240:
             if prev.get("code"):
                 print(f"Pairing code (still valid): {prev['code']}")
                 return
-    subprocess.Popen([sys.executable, __file__, "--worker", phone], start_new_session=True,
-                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            running = True  # still starting: wait for it instead of launching a second one
+    if not running:
+        subprocess.Popen([sys.executable, __file__, "--worker", phone], start_new_session=True,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(90):
         time.sleep(1)
         try:

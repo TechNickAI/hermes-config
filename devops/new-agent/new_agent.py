@@ -91,8 +91,6 @@ def render_config(base: dict, spec) -> dict:
     }
     home = {"platform": "telegram", "chat_id": room, "name": f"{spec.owner_name} and {spec.agent_name}"}
     config["platforms"] = {**base.get("platforms", {}), "telegram": {"enabled": True, "home_channel": home}}
-    # "Skill patched" and "Redirected current run" mean nothing to a new owner.
-    config["display"] = {**base.get("display", {}), "memory_notifications": "off", "busy_ack_enabled": False}
     seen = {"busy_input_prompt": True, "tool_progress_prompt": True}
     config["onboarding"] = {**(base.get("onboarding") or {}), "seen": seen}
     plugins = base.get("plugins", {})
