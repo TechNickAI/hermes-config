@@ -18,7 +18,7 @@ One copy per person. The [README](README.md) explains the steps.
 ## Build (operator or their agent)
 
 - [ ] Bot created and token saved.
-- [ ] The room exists: a group with topics, with the bot as an admin.
+- [ ] BotFather: Group Privacy is off and the bot can join groups.
 - [ ] Chat key, memory-search key and backup login made for this agent only.
 - [ ] Picture invitation made, if you offer one.
 - [ ] `host`, `build` and `check` all finish cleanly.
@@ -33,8 +33,11 @@ One copy per person. The [README](README.md) explains the steps.
 
 ## Hand over
 
-- [ ] The agent answers in the room without being mentioned.
-- [ ] Add the owner to the room. The agent says hello there.
+- [ ] In a test group you make, the agent answers without being mentioned. Delete the group.
+- [ ] The owner has the bot's link and has said hello.
+- [ ] The owner made their own group with topics and added the agent. Do not make it for
+      them.
+- [ ] The agent answered the owner in that group. See it happen before you leave.
 - [ ] Be reachable for the first half hour.
 - [ ] They finish one real task. The other steps can wait.
 - [ ] Within the first week: Google and WhatsApp are each connected, or the owner said

@@ -50,7 +50,7 @@ def load(path: str | pathlib.Path) -> types.SimpleNamespace:
         slug=agent["slug"], agent_name=agent["name"], agent_role=agent["role"],
         owner_name=owner["name"], owner_telegram_id=owner["telegram_id"], timezone=owner["timezone"],
         operator_name=operator["name"], operator_telegram_id=operator["telegram_id"],
-        room=owner["room"], support_group=operator.get("support_group", 0), support_bots=operator.get("support_bots", []),
+        room=owner.get("room", 0), support_group=operator.get("support_group", 0), support_bots=operator.get("support_bots", []),
         kind=host.get("kind", "linux"), host_alias=host["ssh_alias"], hostname=host.get("hostname", ""),
         # Each agent on a server gets its own ports and network.
         cdp_port=21000 + slot * 10, browser_port=21001 + slot * 10, subnet=f"172.30.{slot}.0/24",
@@ -68,7 +68,7 @@ def read_env(path: pathlib.Path) -> dict[str, str]:
 
 def render_config(base: dict, spec) -> dict:
     owner, operator = str(spec.owner_telegram_id), str(spec.operator_telegram_id)
-    room = str(spec.room)
+    room = str(spec.room or owner)  # until the owner makes a group, home is their private chat
     groups = ",".join(str(chat) for chat in (spec.room, spec.support_group) if chat)
     config = dict(base)
     config["timezone"] = spec.timezone
@@ -76,19 +76,19 @@ def render_config(base: dict, spec) -> dict:
     config["browser"].pop("executable_path", None)
     config["telegram"] = {
         **base.get("telegram", {}),
-        "require_mention": True,
-        "free_response_chats": f"{room},{owner},{operator}",
-        # Empty means any group: the owner can add the agent anywhere and tag it.
-        # Outside these two groups it still answers only the people in TELEGRAM_ALLOWED_USERS.
+        # The owner can add the agent to any group and it answers them there without a tag.
+        # In a group not listed here, only the people in TELEGRAM_ALLOWED_USERS get an answer.
+        "require_mention": False,
+        "free_response_chats": ",".join(dict.fromkeys([room, owner, operator])),
         "allowed_chats": "",
         "group_allowed_chats": groups,
         "channel_overrides": {
             **base.get("telegram", {}).get("channel_overrides", {}),
             # Everyday conversation belongs in the room, where each subject has its own topic.
-            owner: {"system_prompt": f"This is the private chat, not {spec.owner_name}'s room. Do not hold "
+            **({} if not spec.room else {owner: {"system_prompt": f"This is the private chat, not {spec.owner_name}'s room. Do not hold "
                                      "conversations or start work here. Reply in one friendly sentence that you "
                                      "talk in your shared group now, with the Room link from "
-                                     "onboarding/host.md in your Hermes home."},
+                                     "onboarding/host.md in your Hermes home."}}),
         },
     }
     home = {"platform": "telegram", "chat_id": room, "name": f"{spec.owner_name} and {spec.agent_name}"}
@@ -114,7 +114,7 @@ def render_env(spec, settings: dict, shared: dict[str, str]) -> dict[str, str]:
         **dict.fromkeys(settings["search_key_env"], spec.search_key_file.read_text().strip()),
         "TELEGRAM_BOT_TOKEN": spec.bot_token_file.read_text().strip(),
         "TELEGRAM_ALLOWED_USERS": ",".join(map(str, users)),
-        "TELEGRAM_HOME_CHANNEL": str(spec.room),
+        "TELEGRAM_HOME_CHANNEL": str(spec.room or spec.owner_telegram_id),
         "HERMES_GATEWAY_TOKEN": secrets.token_hex(32),
     }
 
@@ -143,8 +143,9 @@ def host_facts(spec) -> str:
     facts = [
         f"Owner: {owner}",
         f"Your name: {spec.agent_name}",
-        f"Room: a Telegram group with topics, id {spec.room}. This is where you and {owner} talk",
-        f"Room link: https://t.me/c/{str(spec.room).removeprefix('-100')}/1",
+        f"Owner Telegram id: {spec.owner_telegram_id}",
+        *([f"Room: a Telegram group with topics, id {spec.room}. This is where you and {owner} talk",
+           f"Room link: https://t.me/c/{str(spec.room).removeprefix('-100')}/1"] if spec.room else []),
         *where,
         f"Google is ready to connect: {'yes' if spec.google else 'no'}",
         f"WhatsApp is ready to connect: {'yes' if spec.whatsapp else 'no'}",
@@ -177,7 +178,7 @@ def stage(spec, overlay: pathlib.Path, out: pathlib.Path, restic_password: str) 
     if (overlay / "housekeeping").is_dir():
         shutil.copytree(overlay / "housekeeping", out / "housekeeping", ignore=shutil.ignore_patterns("*.bak-*"))
         shutil.copy(HERE / "housekeeping.py", out / "housekeeping/housekeeping.py")
-        who = {"owner": spec.owner_name, "room": spec.room, "operator": spec.operator_telegram_id}
+        who = {"owner": spec.owner_name, "room": spec.room or spec.owner_telegram_id, "operator": spec.operator_telegram_id}
         (out / "housekeeping/who.json").write_text(json.dumps(who))
     shutil.copytree(HERE / "plugins", out / "plugins", ignore=IGNORE, dirs_exist_ok=True)
     shutil.copytree(REPO_ROOT / "skills/getting-started", out / "skills/getting-started", dirs_exist_ok=True)

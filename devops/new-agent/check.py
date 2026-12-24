@@ -61,10 +61,11 @@ home = next(line.split("=", 1)[1].strip() for line in (HH / ".env").read_text().
             if line.startswith("TELEGRAM_HOME_CHANNEL="))
 try:
     with urllib.request.urlopen(f"https://api.telegram.org/bot{token}/getChat?chat_id={home}", timeout=20) as response:
-        room, detail = json.load(response)["result"].get("is_forum") is True, "the room is not a group with topics"
+        chat = json.load(response)["result"]
+        room, detail = chat["type"] == "private" or chat.get("is_forum") is True, "the room is not a group with topics"
 except OSError as error:  # never print the URL, it holds the token
     room, detail = False, f"the bot cannot see its room ({type(error).__name__})"
-report("room is a group with topics", room, detail)
+report("owner's group has topics, or is not made yet", room, detail)
 
 # Twice on purpose: a spending limit can accept the first call and refuse everything after it.
 for attempt in ("answers a message", "still answers a second one"):
