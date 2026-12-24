@@ -139,7 +139,11 @@ anyone's account, but whoever holds it can show a sign-in page under your app's 
 - **The room is a group, not a private chat.** Each subject gets its own topic, and the
   owner can add people later.
 - **Weekly upkeep is part of the build.** The agent checks its own skills, memory and
-  database. Healthy runs stay silent, and failures go to the operator.
+  database, and failures go to the operator. It is installed when your overlay has a
+  `housekeeping/` folder holding `dbmaint.py`, `weekly_db_maintenance.py` and
+  `job-prompts.json`, which maps `skill-librarian` and `memory-healthcheck-self` to
+  their prompts. `OWNER` in a prompt becomes the owner's name. Without the folder, it is
+  skipped.
 - **Tapping Start gets an answer.** Hermes ignores Telegram's Start button, so a small
   plugin turns it into a hello.
 - **The setup skill is locked.** Agents edit their own skills as they learn, and one

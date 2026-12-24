@@ -172,10 +172,11 @@ def stage(spec, overlay: pathlib.Path, out: pathlib.Path, restic_password: str) 
     shutil.copy(HERE / SCRIPTS[spec.kind][1], out / "agent_setup.sh")
     for kind in ("skills", "plugins", "backup"):
         shutil.copytree(overlay / kind, out / kind, ignore=IGNORE)
-    shutil.copytree(overlay / "housekeeping", out / "housekeeping", ignore=shutil.ignore_patterns("*.bak-*"))
-    shutil.copy(HERE / "housekeeping.py", out / "housekeeping/housekeeping.py")
-    who = {"owner": spec.owner_name, "room": spec.room, "operator": spec.operator_telegram_id}
-    (out / "housekeeping/who.json").write_text(json.dumps(who))
+    if (overlay / "housekeeping").is_dir():
+        shutil.copytree(overlay / "housekeeping", out / "housekeeping", ignore=shutil.ignore_patterns("*.bak-*"))
+        shutil.copy(HERE / "housekeeping.py", out / "housekeeping/housekeeping.py")
+        who = {"owner": spec.owner_name, "room": spec.room, "operator": spec.operator_telegram_id}
+        (out / "housekeeping/who.json").write_text(json.dumps(who))
     shutil.copytree(HERE / "plugins", out / "plugins", ignore=IGNORE, dirs_exist_ok=True)
     shutil.copytree(REPO_ROOT / "skills/getting-started", out / "skills/getting-started", dirs_exist_ok=True)
     if spec.google:
