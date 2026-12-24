@@ -88,7 +88,8 @@ def main():
                 "skill-librarian", "memory-healthcheck-self"):
             subprocess.run([str(pathlib.Path.home() / ".local/bin/hermes"), "cron", "edit", job["id"], "--deliver",
                             f"telegram:{room}"], check=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
-    print(f"Main room is now {chat['title']} ({room}).")
+    print(f"Main room is now {chat['title']} ({room}). Some settings load only at startup: ask your owner to "
+          "send /restart here once you have finished replying.")
 
 
 if __name__ == "__main__":

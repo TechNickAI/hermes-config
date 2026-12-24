@@ -72,8 +72,8 @@ the hello. The owner makes the group, so it belongs to them. Send these steps:
 When their hello arrives in the group, run
 `$HERMES_HOME/hermes-agent/venv/bin/python scripts/set_room.py` from this skill's
 folder, in that conversation. It makes the group your main room. Do the same if they
-ever make a different group and want to use that one instead. Then carry on with setup
-there.
+ever make a different group and want to use that one instead. Then ask them to send
+`/restart` there, which loads the last settings, and carry on with setup.
 
 Done when the script has printed the group's name and you have answered them in the
 group.

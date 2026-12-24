@@ -64,7 +64,9 @@ try:
         chat = json.load(response)["result"]
         room, detail = chat["type"] == "private" or chat.get("is_forum") is True, "the room is not a group with topics"
 except OSError as error:  # never print the URL, it holds the token
-    room, detail = False, f"the bot cannot see its room ({type(error).__name__})"
+    # Telegram answers 400 for a private chat until the owner first writes to the bot.
+    room = not home.startswith("-") and getattr(error, "code", None) == 400
+    detail = f"the bot cannot see its room ({type(error).__name__})"
 report("owner's group has topics, or is not made yet", room, detail)
 
 # Twice on purpose: a spending limit can accept the first call and refuse everything after it.
