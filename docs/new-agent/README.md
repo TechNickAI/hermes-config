@@ -8,7 +8,7 @@ The new agent teaches its own owner.
 
 | Stage        | Who does it     | Done when                                                      |
 | ------------ | --------------- | -------------------------------------------------------------- |
-| 1. Spec      | Operator        | `validate` passes on the person's spec                         |
+| 1. Spec      | Operator        | The person's settings file is filled in                        |
 | 2. Host      | Builder         | The host check passes after a reboot                           |
 | 3. Agent     | Builder         | The agent answers a real message and knows who it works for    |
 | 4. Hand-off  | Operator        | The owner has one link and one sentence telling them to tap it |
@@ -27,10 +27,9 @@ Copy the [checklist](checklist.md) for each person.
    only do embeddings and reranking. They are separate because a router that cannot
    price an embedding call may refuse everything on a key that has a dollar limit.
 3. **Make a backup login** that can reach only this agent's folder.
-4. **Write the spec**, then run the four commands:
+4. **Write the spec**, then run the three commands:
 
    ```bash
-   new_agent.py validate person.toml
    new_agent.py host person.toml
    new_agent.py build person.toml --overlay /path/to/private/overlay
    new_agent.py check person.toml
@@ -82,8 +81,9 @@ in the owner's own account so that it can help with their files. Do this one tog
 2. In System Settings, General, Sharing, turn on Remote Login for that account only, and
    add your SSH key. If you will help from elsewhere later, set up a private network
    such as Tailscale instead of opening a port on their router.
-3. Run the same four commands. `host` asks for the Mac password once. It installs Chrome
-   and Apple's command line tools if they are missing, and stops the Mac from sleeping.
+3. Run the same three commands. `host` asks for the Mac password once. It installs
+   Chrome and Apple's command line tools if they are missing, and stops the Mac from
+   sleeping.
 4. Restart the Mac, let the owner sign in, and run `check` again.
 5. Before you leave, have the owner ask about a file on their Desktop. macOS shows a
    question on the Mac's screen that calls the agent "osascript". They click Allow. An
