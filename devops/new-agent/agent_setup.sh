@@ -274,6 +274,11 @@ as_agent systemctl --user daemon-reload
 [ "$ENV_CHANGED" = no ] || as_agent systemctl --user try-restart hermes-gateway.service
 as_agent systemctl --user enable -q --now tab-reaper.timer agent-backup.timer hermes-gateway.service
 
+if [ -f "$STAGE/whatsapp_setup.sh" ]; then
+  step "WhatsApp tool"
+  as_agent bash -s -- "$(cat "$STAGE/whatsapp_alerts")" < "$STAGE/whatsapp_setup.sh"
+fi
+
 if [[ -d "$STAGE/housekeeping" ]]; then
   step "weekly upkeep"
   HK="$(as_agent mktemp -d)" # the agent cannot read the stage folder

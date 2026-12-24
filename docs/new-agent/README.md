@@ -23,8 +23,8 @@ Copy the [checklist](checklist.md) for each person.
    Then make the **room**: a Telegram group with topics turned on, holding you and the
    bot as an admin. This is where the owner and the agent talk, one topic per subject.
    Do not use topics in the bot's private chat instead.
-2. **Make two model keys.** The chat key has a daily limit. The memory-search key can
-   only do embeddings and reranking. They are separate because a router that cannot
+2. **Make two model keys.** The chat key can have a daily limit. The memory-search key
+   can only do embeddings and reranking. They are separate because a router that cannot
    price an embedding call may refuse everything on a key that has a dollar limit.
 3. **Make a backup login** that can reach only this agent's folder.
 4. **Write the spec**, then run the three commands:
@@ -54,7 +54,6 @@ bot_token_file = "example.bot-token"
 model_key_file = "example.model-key"
 search_key_file = "example.search-key"
 backup_env_file = "example.backup"
-daily_limit_usd = 5
 
 [host]
 kind = "linux"                # "mac" for the owner's own Mac, see below
@@ -71,6 +70,7 @@ support_bots = []             # optional: ids of your own agents that may call o
 [services]
 shared_env = []               # names of shared keys this agent may use
 google = false                # true needs google-client.json in the overlay, see below
+whatsapp = true               # the owner links their phone from the chat; false leaves it out
 avatar_link = ""
 ```
 
@@ -127,8 +127,11 @@ anyone's account, but whoever holds it can show a sign-in page under your app's 
 - **The operator can still read everything.** Root access makes that true on any hosted
   setup, and on a Mac the operator holds the backups. The agent tells its owner so
   during the first conversation.
-- **Each agent has its own model key with a daily limit.** Shared keys hide who spent
-  what, and revoking one breaks everybody.
+- **Each agent has its own model key.** Shared keys hide who spent what, and revoking
+  one breaks everybody. A daily limit is optional; one set too low cuts the owner off
+  mid-chat.
+- **The owner is in charge of their agent.** Its settings, groups and apps are theirs to
+  change without asking the operator.
 - **No shared provider keys by default.** An agent will use any key it can find, so the
   spec must list each one on purpose.
 - **Secrets never go in the spec or in chat.** The spec names a file that holds the

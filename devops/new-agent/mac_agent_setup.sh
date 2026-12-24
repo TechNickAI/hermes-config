@@ -137,6 +137,11 @@ elif [ "$ENV_CHANGED" = yes ]; then
 fi
 launchctl print "$GATEWAY" >/dev/null
 
+if [ -f "$STAGE/whatsapp_setup.sh" ]; then
+  step "WhatsApp tool"
+  bash "$STAGE/whatsapp_setup.sh" "$(cat "$STAGE/whatsapp_alerts")"
+fi
+
 if [[ -d "$STAGE/housekeeping" ]]; then
   step "weekly upkeep"
   /usr/bin/python3 "$STAGE/housekeeping/housekeeping.py" "$STAGE/housekeeping"
