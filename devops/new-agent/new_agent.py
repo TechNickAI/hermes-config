@@ -18,6 +18,7 @@ The overlay is a private directory outside this repo, shared by every agent you 
 from __future__ import annotations
 
 import argparse
+import json
 import pathlib
 import secrets
 import shlex
@@ -49,7 +50,7 @@ def load(path: str | pathlib.Path) -> types.SimpleNamespace:
         slug=agent["slug"], agent_name=agent["name"], agent_role=agent["role"],
         owner_name=owner["name"], owner_telegram_id=owner["telegram_id"], timezone=owner["timezone"],
         operator_name=operator["name"], operator_telegram_id=operator["telegram_id"],
-        support_group=operator.get("support_group", 0), support_bots=operator.get("support_bots", []),
+        room=owner["room"], support_group=operator.get("support_group", 0), support_bots=operator.get("support_bots", []),
         kind=host.get("kind", "linux"), host_alias=host["ssh_alias"], hostname=host.get("hostname", ""),
         # Each agent on a server gets its own ports and network.
         cdp_port=21000 + slot * 10, browser_port=21001 + slot * 10, subnet=f"172.30.{slot}.0/24",
@@ -66,7 +67,8 @@ def read_env(path: pathlib.Path) -> dict[str, str]:
 
 def render_config(base: dict, spec) -> dict:
     owner, operator = str(spec.owner_telegram_id), str(spec.operator_telegram_id)
-    group = str(spec.support_group or "")
+    room = str(spec.room)
+    groups = ",".join(str(chat) for chat in (spec.room, spec.support_group) if chat)
     config = dict(base)
     config["timezone"] = spec.timezone
     config["browser"] = {**base.get("browser", {}), "cdp_url": f"http://127.0.0.1:{spec.cdp_port}"}
@@ -74,11 +76,19 @@ def render_config(base: dict, spec) -> dict:
     config["telegram"] = {
         **base.get("telegram", {}),
         "require_mention": True,
-        "free_response_chats": f"{owner},{operator}",
-        "allowed_chats": group,
-        "group_allowed_chats": group,
+        "free_response_chats": f"{room},{owner},{operator}",
+        "allowed_chats": groups,
+        "group_allowed_chats": groups,
+        "channel_overrides": {
+            **base.get("telegram", {}).get("channel_overrides", {}),
+            # Everyday conversation belongs in the room, where each subject has its own topic.
+            owner: {"system_prompt": f"This is the private chat, not {spec.owner_name}'s room. Do not hold "
+                                     "conversations or start work here. Reply in one friendly sentence that you "
+                                     "talk in your shared group now, with the Room link from "
+                                     "onboarding/host.md in your Hermes home."},
+        },
     }
-    home = {"platform": "telegram", "chat_id": owner, "name": f"{spec.owner_name} and {spec.agent_name}"}
+    home = {"platform": "telegram", "chat_id": room, "name": f"{spec.owner_name} and {spec.agent_name}"}
     config["platforms"] = {**base.get("platforms", {}), "telegram": {"enabled": True, "home_channel": home}}
     # "Skill patched" and "Redirected current run" mean nothing to a new owner.
     config["display"] = {**base.get("display", {}), "memory_notifications": "off", "busy_ack_enabled": False}
@@ -95,15 +105,15 @@ def render_env(spec, settings: dict, shared: dict[str, str]) -> dict[str, str]:
     if missing:
         raise SystemExit(f"shared.env has no value for: {', '.join(missing)}")
     users = (spec.owner_telegram_id, spec.operator_telegram_id, *spec.support_bots)
-    group = {"TELEGRAM_GROUP_ALLOWED_CHATS": str(spec.support_group)} if spec.support_group else {}
+    groups = ",".join(str(chat) for chat in (spec.room, spec.support_group) if chat)
     return {
-        **group,
+        "TELEGRAM_GROUP_ALLOWED_CHATS": groups,
         **{name: shared[name] for name in spec.shared_env},
         **dict.fromkeys(settings["model_key_env"], spec.model_key_file.read_text().strip()),
         **dict.fromkeys(settings["search_key_env"], spec.search_key_file.read_text().strip()),
         "TELEGRAM_BOT_TOKEN": spec.bot_token_file.read_text().strip(),
         "TELEGRAM_ALLOWED_USERS": ",".join(map(str, users)),
-        "TELEGRAM_HOME_CHANNEL": str(spec.owner_telegram_id),
+        "TELEGRAM_HOME_CHANNEL": str(spec.room),
         "HERMES_GATEWAY_TOKEN": secrets.token_hex(32),
     }
 
@@ -132,6 +142,8 @@ def host_facts(spec) -> str:
     facts = [
         f"Owner: {owner}",
         f"Your name: {spec.agent_name}",
+        f"Room: a Telegram group with topics, id {spec.room}. This is where you and {owner} talk",
+        f"Room link: https://t.me/c/{str(spec.room).removeprefix('-100')}/1",
         *where,
         f"Google is ready to connect: {'yes' if spec.google else 'no'}",
     ]
@@ -160,6 +172,10 @@ def stage(spec, overlay: pathlib.Path, out: pathlib.Path, restic_password: str) 
     shutil.copy(HERE / SCRIPTS[spec.kind][1], out / "agent_setup.sh")
     for kind in ("skills", "plugins", "backup"):
         shutil.copytree(overlay / kind, out / kind, ignore=IGNORE)
+    shutil.copytree(overlay / "housekeeping", out / "housekeeping", ignore=shutil.ignore_patterns("*.bak-*"))
+    shutil.copy(HERE / "housekeeping.py", out / "housekeeping/housekeeping.py")
+    who = {"owner": spec.owner_name, "room": spec.room, "operator": spec.operator_telegram_id}
+    (out / "housekeeping/who.json").write_text(json.dumps(who))
     shutil.copytree(HERE / "plugins", out / "plugins", ignore=IGNORE, dirs_exist_ok=True)
     shutil.copytree(REPO_ROOT / "skills/getting-started", out / "skills/getting-started", dirs_exist_ok=True)
     if spec.google:

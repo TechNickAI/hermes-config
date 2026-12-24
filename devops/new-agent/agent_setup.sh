@@ -274,4 +274,11 @@ as_agent systemctl --user daemon-reload
 [ "$ENV_CHANGED" = no ] || as_agent systemctl --user try-restart hermes-gateway.service
 as_agent systemctl --user enable -q --now tab-reaper.timer agent-backup.timer hermes-gateway.service
 
+step "weekly upkeep"
+HK="$(as_agent mktemp -d)" # the agent cannot read the stage folder
+cp "$STAGE"/housekeeping/* "$HK/"
+chown -R "$SLUG:$SLUG" "$HK"
+as_agent python3 "$HK/housekeeping.py" "$HK"
+rm -rf "$HK"
+
 echo "AGENT_INSTALLED $SLUG"

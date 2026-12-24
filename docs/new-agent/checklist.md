@@ -17,17 +17,24 @@ One copy per person. The [README](README.md) explains the steps.
 
 ## Build (operator or their agent)
 
-- [ ] Bot created, token saved, Threaded Mode on.
+- [ ] Bot created and token saved.
+- [ ] The room exists: a group with topics, with the bot as an admin.
 - [ ] Chat key, memory-search key and backup login made for this agent only.
 - [ ] Picture invitation made, if you offer one.
 - [ ] `host`, `build` and `check` all finish cleanly.
 - [ ] `check` passes again after a reboot.
+- [ ] Compared with an agent that already works well: skills that are turned on, shared
+      keys, tools, weekly jobs, backup model route and monitoring.
+- [ ] Tried through the agent: a web search, a web page in its browser, a voice reply, a
+      helper task, and each shared service it was given.
+- [ ] Each weekly job has been run once.
 - [ ] On a Mac: the owner is there to type their password, FileVault is decided, and
       they have clicked Allow for one Desktop file.
 
 ## Hand over
 
-- [ ] Send the bot link and: "Tap Start and say hello."
+- [ ] The agent answers in the room without being mentioned.
+- [ ] Add the owner to the room. The agent says hello there.
 - [ ] Be reachable for the first half hour.
 - [ ] They finish one real task. The other steps can wait.
 

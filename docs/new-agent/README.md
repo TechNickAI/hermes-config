@@ -6,23 +6,23 @@ The new agent teaches its own owner.
 
 ## The shape
 
-| Stage        | Who does it     | Done when                                                      |
-| ------------ | --------------- | -------------------------------------------------------------- |
-| 1. Spec      | Operator        | The person's settings file is filled in                        |
-| 2. Host      | Builder         | The host check passes after a reboot                           |
-| 3. Agent     | Builder         | The agent answers a real message and knows who it works for    |
-| 4. Hand-off  | Operator        | The owner has one link and one sentence telling them to tap it |
-| 5. First run | Owner and agent | The owner has finished one real task                           |
-| 6. Check-in  | Operator        | A look at day 2 and day 7 found nothing stuck                  |
+| Stage        | Who does it     | Done when                                                   |
+| ------------ | --------------- | ----------------------------------------------------------- |
+| 1. Spec      | Operator        | The person's settings file is filled in                     |
+| 2. Host      | Builder         | The host check passes after a reboot                        |
+| 3. Agent     | Builder         | The agent answers a real message and knows who it works for |
+| 4. Hand-off  | Operator        | The owner is in the room and the agent has said hello there |
+| 5. First run | Owner and agent | The owner has finished one real task                        |
+| 6. Check-in  | Operator        | A look at day 2 and day 7 found nothing stuck               |
 
 ## Doing it
 
 Copy the [checklist](checklist.md) for each person.
 
 1. **Create the bot** with Telegram's @BotFather and save its token to a `0600` file.
-   Then open the BotFather mini app, choose the bot, and under Bot Settings, Threads
-   Settings, turn on Threaded Mode. The chat menu does not have this switch, and only
-   the account that created the bot can change it.
+   Then make the **room**: a Telegram group with topics turned on, holding you and the
+   bot as an admin. This is where the owner and the agent talk, one topic per subject.
+   Do not use topics in the bot's private chat instead.
 2. **Make two model keys.** The chat key has a daily limit. The memory-search key can
    only do embeddings and reranking. They are separate because a router that cannot
    price an embedding call may refuse everything on a key that has a dollar limit.
@@ -35,14 +35,16 @@ Copy the [checklist](checklist.md) for each person.
    new_agent.py check person.toml
    ```
 
-5. **Reboot the server and run `check` again.** Then send the owner the bot's link and
-   one sentence: "Tap Start and say hello."
+5. **Reboot the server and run `check` again.** Write a test message in the room without
+   mentioning the bot, and see it answered. Then add the owner to the room and have the
+   agent post a hello there. In the private chat, the agent only points to the room.
 
 ```toml
 [owner]
 name = "Example Owner"
 telegram_id = 1001            # a number, not an @handle
 timezone = "America/Chicago"
+room = -1001234567890         # their group with topics; the bot is an admin there
 
 [agent]
 slug = "example"              # Linux user, backup folder and web path
@@ -134,6 +136,10 @@ anyone's account, but whoever holds it can show a sign-in page under your app's 
 - **The first conversation is a skill, not a document.** People do not read setup
   guides. The agent asks one question at a time, saves progress, and picks up where it
   stopped.
+- **The room is a group, not a private chat.** Each subject gets its own topic, and the
+  owner can add people later.
+- **Weekly upkeep is part of the build.** The agent checks its own skills, memory and
+  database. Healthy runs stay silent, and failures go to the operator.
 - **Tapping Start gets an answer.** Hermes ignores Telegram's Start button, so a small
   plugin turns it into a hello.
 - **The setup skill is locked.** Agents edit their own skills as they learn, and one

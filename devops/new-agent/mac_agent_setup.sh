@@ -137,4 +137,7 @@ elif [ "$ENV_CHANGED" = yes ]; then
 fi
 launchctl print "$GATEWAY" >/dev/null
 
+step "weekly upkeep"
+/usr/bin/python3 "$STAGE/housekeeping/housekeeping.py" "$STAGE/housekeeping"
+
 echo "AGENT_INSTALLED $SLUG"
