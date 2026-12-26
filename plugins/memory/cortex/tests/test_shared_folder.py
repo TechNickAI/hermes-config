@@ -104,3 +104,46 @@ def test_title_match_outranks_a_body_mention(tmp_path: Path) -> None:
     store.write_page("topics", "marzipan", filler, title="Marzipan")
     store.write_page("topics", "other", f"marzipan marzipan. {filler}", title="Weekly plan")
     assert _paths(store, "marzipan")[0] == "topics/marzipan.md"
+
+
+def _ranked(retriever: CortexRetriever, by_words: list[dict], by_meaning: list[dict]) -> list[dict]:
+    """Search with fixed word-match and meaning-match lists, honoring the requested limit."""
+    retriever._fts_search = lambda q, *, limit, **kw: [dict(r, fts_score=-1.0) for r in by_words[:limit]]
+    retriever.store.vector_search = lambda q, *, limit, **kw: [
+        dict(r, vector_score=0.5) for r in by_meaning[:limit]
+    ]
+    return retriever.search("test word for the other agent", limit=5)
+
+
+def _page(rel_path: str, title: str = "Unrelated") -> dict:
+    return {"rel_path": rel_path, "category": rel_path.split("/")[0], "title": title}
+
+
+def test_short_shared_note_past_the_candidate_cut_is_found(pair) -> None:
+    others = [_page(f"topics/p{i}.md") for i in range(59)]
+    note = _page("shared/note.md", "Test word")
+    rows = _ranked(CortexRetriever(pair[0]), others[:24] + [note] + others[24:], [note, *others])
+    assert "shared/note.md" in [r["rel_path"] for r in rows]
+    assert not any("_rank" in r for r in rows)
+
+
+def test_private_page_past_the_candidate_cut_gets_no_extra_reach(pair) -> None:
+    others = [_page(f"topics/p{i}.md") for i in range(59)]
+    deep = _page("people/deep.md")
+    rows = _ranked(CortexRetriever(pair[0]), others[:24] + [deep] + others[24:], [deep, *others])
+    assert "people/deep.md" not in [r["rel_path"] for r in rows]
+
+
+def test_title_match_lifts_shared_notes_only(pair) -> None:
+    first = _page("topics/first.md")
+    for category, expected in (("shared", 0), ("topics", 1)):
+        named = _page(f"{category}/named.md", "Test word")
+        rows = _ranked(CortexRetriever(pair[0]), [first, named], [first, named])
+        assert [r["rel_path"] for r in rows].index(named["rel_path"]) == expected
+
+
+def test_ordinary_folder_named_shared_gets_no_title_lift(tmp_path: Path) -> None:
+    store = CortexStore(store_path=tmp_path / "solo")
+    first, named = _page("topics/first.md"), _page("shared/named.md", "Test word")
+    rows = _ranked(CortexRetriever(store), [first, named], [first, named])
+    assert rows[0]["rel_path"] == "topics/first.md"

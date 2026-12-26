@@ -179,6 +179,27 @@ _RECENCY_WINDOW = 4
 _RECENCY_TIE_RATIO = 0.95
 
 
+# Largest proportional lift for a shared note whose whole title appears in the query.
+# Shared only: lifting every page made ordinary body searches slightly worse.
+_TITLE_MAX_BOOST = 0.30
+# Short shared notes can sit just past the normal candidate cut, so look this deep for
+# them. Shared only: a deeper pool for every page made ordinary searches worse.
+_SHARED_POOL = 60
+
+
+def _content_words(text: str) -> set[str]:
+    return {t for t in _TOKEN_RE.findall((text or "").lower()) if t not in _FTS_STOPWORDS}
+
+
+def _title_multiplier(query_words: set[str], title: str) -> float:
+    """Lift pages by the share of their title the query names (two words minimum)."""
+    words = _content_words(title)
+    hits = len(words & query_words)
+    if hits < 2:
+        return 1.0
+    return 1.0 + _TITLE_MAX_BOOST * hits / len(words)
+
+
 def _live_sql(alias: str) -> str:
     try:
         from .wiki import live_sql
@@ -385,16 +406,25 @@ class CortexRetriever:
 
         # Pull a larger candidate set from each tier before fusion.
         candidate_limit = max(limit * 4, 20)
-        fts_rows = self._fts_search(query, limit=candidate_limit, category=category, snippet_chars=snippet_chars)
+        has_shared = (self.store.store_path / "shared").is_symlink()
+        fetch_limit = max(candidate_limit, _SHARED_POOL) if has_shared else candidate_limit
+
+        def keep(rows: list[dict]) -> list[dict]:
+            for rank, row in enumerate(rows, start=1):
+                row["_rank"] = rank
+            return [r for r in rows if r["_rank"] <= candidate_limit or r.get("category") == "shared"]
+
+        fts_rows = keep(self._fts_search(query, limit=fetch_limit, category=category, snippet_chars=snippet_chars))
         vector_rows: list[dict] = []
         vector_search = getattr(self.store, "vector_search", None)
         if callable(vector_search):
-            vector_rows = vector_search(query, limit=candidate_limit, category=category)
+            vector_rows = keep(vector_search(query, limit=fetch_limit, category=category))
 
-        if not vector_rows:
-            return self._finalize(query, fts_rows, limit)
-        if not fts_rows:
-            return self._finalize(query, vector_rows, limit)
+        if not vector_rows or not fts_rows:
+            only = fts_rows or vector_rows
+            for row in only:
+                row.pop("_rank", None)
+            return self._finalize(query, only, limit)
 
         # Reciprocal Rank Fusion. k=60 is the standard conservative default: it
         # rewards agreement across tiers without letting a single rank-1 result
@@ -404,7 +434,8 @@ class CortexRetriever:
         fusion: dict[str, float] = {}
 
         def add_rows(rows: list[dict], tier: str) -> None:
-            for rank, row in enumerate(rows, start=1):
+            for row in rows:
+                rank = row.pop("_rank")
                 rel = row["rel_path"]
                 if rel not in merged:
                     merged[rel] = dict(row)
@@ -433,9 +464,12 @@ class CortexRetriever:
         add_rows(fts_rows, "fts")
         add_rows(vector_rows, "vector")
 
+        query_words = _content_words(query)
         out: list[dict] = []
         for rel, row in merged.items():
             row["fusion_score"] = fusion[rel]
+            if has_shared and row.get("category") == "shared":
+                row["fusion_score"] *= _title_multiplier(query_words, str(row.get("title") or ""))
             has_fts = "fts_score" in row
             has_vec = "vector_score" in row
             row["source"] = "hybrid" if has_fts and has_vec else ("vector" if has_vec else "fts")
