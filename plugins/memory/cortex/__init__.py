@@ -24,6 +24,7 @@ Config in $HERMES_HOME/config.yaml:
 from __future__ import annotations
 
 import logging
+import re
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -47,6 +48,34 @@ from .serialization import dumps_response
 HANDOFF_CATEGORY = "handoff"
 
 logger = logging.getLogger(__name__)
+
+_SENDER_PREFIX_RE = re.compile(r"^\s*\[[^\]\n|]{1,80}\|\d{3,}\]\s*", re.M)
+_REPLY_WRAPPER_RE = re.compile(r'^\s*\[Replying to[^"\n]*: "(.*?)"\][ \t]*(?:\n\s*|$)', re.S)
+_GATE_RE = re.compile(r"\[RUNTIME GATE[^\]]*\][\s\S]*$")
+_MEMCTX_RE = re.compile(r"<memory-context>[\s\S]*?</memory-context>")
+
+
+def _clean_prefetch_query(query: str) -> str:
+    """Strip chat plumbing so recall searches on what the user actually said.
+
+    Group-chat turns arrive as "[Name|telegram_id] text"; searching that raw
+    string matched old transcript pages that merely contain the sender's name or id.
+    """
+    q = str(query or "")
+    q = _MEMCTX_RE.sub(" ", q)
+    q = _GATE_RE.sub(" ", q)
+    m = _REPLY_WRAPPER_RE.match(q)
+    replied = ""
+    if m:
+        replied = m.group(1)
+        q = q[m.end():]
+    q = _SENDER_PREFIX_RE.sub(" ", q)
+    q = " ".join(q.split())
+    if len(q) < 25 and replied:
+        # Short follow-up ("Model this as 10% down."): borrow topic words
+        # from the message being replied to.
+        q = (q + " " + " ".join(replied.split())[:300]).strip()
+    return q[:1000]
 
 
 # ---------------------------------------------------------------------------
@@ -350,6 +379,9 @@ class CortexMemoryProvider(MemoryProvider):
         if not self._retriever or not query:
             return ""
         limit = int(self._config.get("prefetch_limit", 5))
+        query = _clean_prefetch_query(query)
+        if not query:
+            return ""
         try:
             results = self._retriever.search(query, limit=limit)
         except Exception as e:

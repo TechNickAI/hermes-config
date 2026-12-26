@@ -594,6 +594,8 @@ def test_lexical_only_deployment_is_healthy(tmp_path, monkeypatch):
         def health(self):
             return False
 
+    # A machine with a real endpoint configured must not leak it into this test.
+    monkeypatch.delenv("CORTEX_EMBED_URL", raising=False)
     monkeypatch.setattr(mod, "OpenAIEmbeddingClient", NoEmbedder)
     store = tmp_path / "cortex"
     store.mkdir()
