@@ -82,6 +82,19 @@ The store directory and standard subfolders are created automatically on first r
 you already have a Cortex KB (e.g. from the `cortex` CLI in openclaw-config), just point
 `store_path` at it.
 
+## Sharing a folder between agents
+
+Link `shared` inside each store to one common directory:
+
+```bash
+ln -s /path/to/common/folder "$HERMES_HOME/cortex/shared"
+```
+
+Pages written with `category="shared"` are then readable and searchable by every agent
+linked to it. Everything else in each store stays private, and `shared` is the only link
+the store follows. Each search first indexes and embeds pages the other agents added.
+Without the link, none of this runs.
+
 ## Tool reference
 
 The plugin exposes one tool: `cortex`.

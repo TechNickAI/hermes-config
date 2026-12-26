@@ -36,7 +36,7 @@ sys.path.insert(0, str(PLUGIN_DIR))
 
 from embeddings import OpenAIEmbeddingClient  # noqa: E402
 from retrieval import CortexRetriever  # noqa: E402
-from store import SKIP_DIRS, CortexStore, _should_skip_file  # noqa: E402
+from store import SKIP_DIRS, CortexStore, _should_skip_file, walk_store  # noqa: E402
 
 
 def _yaml():
@@ -124,10 +124,11 @@ def count_markdown(store_path: Path) -> int:
     A raw rglob overcounts: ``CortexStore._reindex_changed`` prunes SKIP_DIRS
     (``.git/``, ``node_modules/``, ...) and skips files via ``_should_skip_file``.
     Counting files it ignores lets the corpus gate pass on decoys while the
-    constructor deletes every real page.
+    constructor deletes every real page. A linked ``shared/`` folder is indexed,
+    so it is counted too.
     """
     total = 0
-    for dirpath, dirnames, filenames in os.walk(store_path):
+    for _dirpath, dirnames, filenames in walk_store(store_path):
         dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS and not d.startswith(".")]
         for fname in filenames:
             if fname.endswith(".md") and not _should_skip_file(fname):
