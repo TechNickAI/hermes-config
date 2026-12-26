@@ -157,6 +157,30 @@ def _safe_slug(s: str) -> str:
     return s or "untitled"
 
 
+def shared_root(store_path: Path) -> Path | None:
+    """Target of ``<store>/shared`` when that is a directory symlink, else None.
+
+    This is the only directory link the store follows: it lets several agents share
+    one folder while the rest of each store stays private.
+    """
+    link = store_path / "shared"
+    return link.resolve() if link.is_symlink() and link.is_dir() else None
+
+
+def walk_store(store_path: Path):
+    """``os.walk`` over the store plus its linked ``shared/`` folder.
+
+    A file in the shared folder may itself be a link, so one that resolves outside
+    that folder is left out: indexing it would expose a private page to search.
+    """
+    yield from os.walk(store_path)
+    root = shared_root(store_path)
+    if root is not None:
+        for dirpath, dirnames, filenames in os.walk(store_path / "shared"):
+            inside = [f for f in filenames if (Path(dirpath) / f).resolve().is_relative_to(root)]
+            yield dirpath, dirnames, inside
+
+
 class CortexStore:
     """Filesystem-backed KB with a SQLite FTS5 index over page bodies."""
 
@@ -356,18 +380,10 @@ class CortexStore:
     # -- Indexing ----------------------------------------------------------
 
     def _shared_root(self) -> Path | None:
-        """Target of ``<store>/shared`` when that is a directory symlink, else None.
-
-        This is the only link the store follows: it lets several agents share one
-        folder while the rest of each store stays private.
-        """
-        link = self.store_path / "shared"
-        return link.resolve() if link.is_symlink() and link.is_dir() else None
+        return shared_root(self.store_path)
 
     def _walk(self):
-        yield from os.walk(self.store_path)
-        if self._shared_root() is not None:
-            yield from os.walk(self.store_path / "shared")
+        return walk_store(self.store_path)
 
     def _inside(self, p: Path) -> bool:
         roots = [self.store_path.resolve(), self._shared_root()]
@@ -997,6 +1013,9 @@ class CortexStore:
         if not slug.endswith(".md"):
             slug = slug + ".md"
         path = self.store_path / clean_cat / slug
+        root = self._shared_root()
+        if root and Path(clean_cat).parts[0] == "shared" and not path.resolve().is_relative_to(root):
+            raise ValueError(f"page links outside the shared folder: {clean_cat}/{slug}")
         path.parent.mkdir(parents=True, exist_ok=True)
         fm = {
             "title": title or slug.removesuffix(".md").replace("-", " ").title(),

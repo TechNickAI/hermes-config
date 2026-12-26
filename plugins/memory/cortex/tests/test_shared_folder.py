@@ -147,3 +147,36 @@ def test_ordinary_folder_named_shared_gets_no_title_lift(tmp_path: Path) -> None
     first, named = _page("topics/first.md"), _page("shared/named.md", "Test word")
     rows = _ranked(CortexRetriever(store), [first, named], [first, named])
     assert rows[0]["rel_path"] == "topics/first.md"
+
+
+def test_file_link_out_of_the_shared_folder_is_never_indexed(pair, tmp_path: Path) -> None:
+    a, b = pair
+    b.write_page("topics", "private", "quokka")
+    outside = tmp_path / "outside.md"
+    outside.write_text("walrus", encoding="utf-8")
+    (a.store_path / "shared" / "leak.md").symlink_to(b.store_path / "topics" / "private.md")
+    (a.store_path / "shared" / "out.md").symlink_to(outside)
+    assert _paths(a, "quokka") == [] and _paths(a, "walrus") == []
+    assert "shared/leak.md" not in _paths(b, "quokka")
+    assert count_markdown(a.store_path) == a.count() == 0
+
+
+def test_page_replaced_by_an_escaping_link_leaves_the_index(pair, tmp_path: Path) -> None:
+    a, _ = pair
+    a.write_page("shared", "note", "pangolin")
+    outside = tmp_path / "outside.md"
+    outside.write_text("walrus", encoding="utf-8")
+    note = a.store_path / "shared" / "note.md"
+    note.unlink()
+    note.symlink_to(outside)
+    assert _paths(a, "pangolin") == [] and _paths(a, "walrus") == []
+
+
+def test_write_does_not_follow_a_link_out_of_the_shared_folder(pair) -> None:
+    a, b = pair
+    b.write_page("topics", "private", "quokka")
+    private = b.store_path / "topics" / "private.md"
+    (a.store_path / "shared" / "leak.md").symlink_to(private)
+    with pytest.raises(ValueError):
+        a.write_page("shared", "leak", "overwritten")
+    assert "quokka" in private.read_text(encoding="utf-8")
