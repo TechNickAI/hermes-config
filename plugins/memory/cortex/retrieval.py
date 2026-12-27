@@ -428,7 +428,15 @@ class CortexRetriever:
         if callable(vector_search):
             vector_rows = keep(vector_search(query, limit=fetch_limit, category=category))
 
-        if not vector_rows or not fts_rows:
+        exact: list[dict] = []
+        numbers = _LONG_NUMBER_RE.findall(query)
+        if numbers:
+            exact = self._fts_search(query, limit=candidate_limit, category=category,
+                                     snippet_chars=snippet_chars, must=numbers)
+            for rank, row in enumerate(exact, start=1):
+                row["_rank"] = rank
+
+        if not exact and (not vector_rows or not fts_rows):
             only = fts_rows or vector_rows
             for row in only:
                 row.pop("_rank", None)
@@ -471,13 +479,7 @@ class CortexRetriever:
 
         add_rows(fts_rows, "fts")
         add_rows(vector_rows, "vector")
-        numbers = _LONG_NUMBER_RE.findall(query)
-        if numbers:
-            exact = self._fts_search(query, limit=candidate_limit, category=category,
-                                     snippet_chars=snippet_chars, must=numbers)
-            for rank, row in enumerate(exact, start=1):
-                row["_rank"] = rank
-            add_rows(exact, "fts")
+        add_rows(exact, "fts")
 
         query_words = _content_words(query)
         out: list[dict] = []

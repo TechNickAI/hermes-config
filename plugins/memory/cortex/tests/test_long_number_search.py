@@ -64,3 +64,13 @@ def test_number_after_many_words_still_finds_its_page(retriever, semantic):
         retriever.store.embedder = None
     query = f"please find measurements room kitchen window cabinet ceiling hallway door for {NUMBER}"
     assert "topics/target.md" in paths(retriever.search(query, limit=5))[:2]
+
+
+def test_number_gets_priority_without_embeddings(tmp_path):
+    store = CortexStore(store_path=tmp_path / "kb")
+    words = "kitchen window cabinet ceiling hallway"
+    for i in range(30):
+        store.write_page("topics", f"m{i}", f"{words} {i}", title=f"{words} {i}")
+    store.write_page("topics", "target", f"{'Filler text here. ' * 600}\nParcel {NUMBER} noted.", title="Survey log")
+    found = paths(CortexRetriever(store).search(f"{words} {NUMBER}", limit=5))
+    assert "topics/target.md" in found[:2]
