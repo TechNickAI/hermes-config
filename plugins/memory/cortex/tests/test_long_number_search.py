@@ -1,0 +1,66 @@
+"""A long number names one thing exactly; extra words must not bury its page."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from retrieval import CortexRetriever  # noqa: E402
+from store import CortexStore  # noqa: E402
+
+NUMBER = "7304412985"
+
+
+class WordEmbedder:
+    """Vectors that only see the topic words, as a real embedder mostly does with ids."""
+    model = "fake"
+    dimensions = 2
+    url = "fake"
+
+    def embed(self, texts):
+        return [[1.0, 0.0] if "measurements" in t.lower() else [0.6, 0.8] for t in texts]
+
+
+@pytest.fixture
+def retriever(tmp_path):
+    root = tmp_path / "kb"
+    (root / "topics").mkdir(parents=True)
+    for i in range(30):
+        (root / "topics" / f"m{i}.md").write_text(f"---\ntitle: Measurements {i}\n---\nMeasurements of room {i}. Measurements again.\n")
+    (root / "topics" / "target.md").write_text(f"---\ntitle: Survey log\n---\n{'Filler text here. ' * 60}\nParcel {NUMBER} noted.\n")
+    store = CortexStore(store_path=root, embedder=WordEmbedder())
+    store.backfill_embeddings()
+    return CortexRetriever(store)
+
+
+def paths(rows):
+    return [r["rel_path"] for r in rows]
+
+
+def test_number_with_words_finds_its_page(retriever):
+    assert "topics/target.md" in paths(retriever.search(f"measurements room {NUMBER}", limit=5))[:2]
+
+
+def test_short_numbers_and_plain_words_do_not_trigger_it(retriever, monkeypatch):
+    calls = []
+    real = retriever._fts_search
+    monkeypatch.setattr(retriever, "_fts_search", lambda *a, **k: (calls.append(k.get("must")), real(*a, **k))[1])
+    retriever.search("measurements room 2026", limit=5)
+    retriever.search("measurements room", limit=5)
+    assert calls == [None, None]
+
+
+def test_unknown_number_still_returns_word_matches(retriever):
+    assert retriever.search("measurements 9999999999", limit=5)
+
+
+@pytest.mark.parametrize("semantic", [True, False])
+def test_number_after_many_words_still_finds_its_page(retriever, semantic):
+    if not semantic:
+        retriever.store.embedder = None
+    query = f"please find measurements room kitchen window cabinet ceiling hallway door for {NUMBER}"
+    assert "topics/target.md" in paths(retriever.search(query, limit=5))[:2]

@@ -108,6 +108,8 @@ def _sanitize_query(q: str, max_tokens: int = 8) -> str:
             clauses.append(quoted)
 
     tokens = _TOKEN_RE.findall(q.lower())
+    # Long numbers first, so the word cap below never drops one from a long question.
+    tokens.sort(key=lambda t: not _LONG_NUMBER_RE.fullmatch(t))
     keepers: list[str] = []
     for t in tokens:
         if t in _FTS_STOPWORDS:
@@ -185,6 +187,9 @@ _TITLE_MAX_BOOST = 0.30
 # Short shared notes can sit just past the normal candidate cut, so look this deep for
 # them. Shared only: a deeper pool for every page made ordinary searches worse.
 _SHARED_POOL = 60
+# A long number (parcel, price, record id) names one thing exactly. Other words in the
+# query must not bury the pages that contain it.
+_LONG_NUMBER_RE = re.compile(r"(?<![\w-])\d{7,}(?![\w-])")
 
 
 def _content_words(text: str) -> set[str]:
@@ -250,10 +255,13 @@ class CortexRetriever:
         limit: int = 5,
         category: str | None = None,
         snippet_chars: int = 240,
+        must: list[str] | None = None,
     ) -> list[dict]:
         fts_q = _sanitize_query(query)
         if not fts_q:
             return []
+        if must:
+            fts_q = "(" + " OR ".join(f'"{m}"' for m in must) + f") AND ({fts_q})"
         # Lower score = better, but a LARGER column weight makes a match there count for MORE.
         # Order: rel_path, title, tags, body.
         sql = """
@@ -463,6 +471,13 @@ class CortexRetriever:
 
         add_rows(fts_rows, "fts")
         add_rows(vector_rows, "vector")
+        numbers = _LONG_NUMBER_RE.findall(query)
+        if numbers:
+            exact = self._fts_search(query, limit=candidate_limit, category=category,
+                                     snippet_chars=snippet_chars, must=numbers)
+            for rank, row in enumerate(exact, start=1):
+                row["_rank"] = rank
+            add_rows(exact, "fts")
 
         query_words = _content_words(query)
         out: list[dict] = []
