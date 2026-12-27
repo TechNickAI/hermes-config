@@ -67,10 +67,14 @@ def test_number_after_many_words_still_finds_its_page(retriever, semantic):
 
 
 def test_number_gets_priority_without_embeddings(tmp_path):
-    store = CortexStore(store_path=tmp_path / "kb")
+    root = tmp_path / "kb"
+    (root / "topics").mkdir(parents=True)
     words = "kitchen window cabinet ceiling hallway"
-    for i in range(30):
-        store.write_page("topics", f"m{i}", f"{words} {i}", title=f"{words} {i}")
-    store.write_page("topics", "target", f"{'Filler text here. ' * 600}\nParcel {NUMBER} noted.", title="Survey log")
-    found = paths(CortexRetriever(store).search(f"{words} {NUMBER}", limit=5))
+    # Eight short pages match every other word; the rest make those words rare enough to score.
+    for i in range(8):
+        (root / "topics" / f"m{i}.md").write_text(f"---\ntitle: {words} {i}\n---\n{words}\n")
+    for i in range(100):
+        (root / "topics" / f"other{i}.md").write_text(f"---\ntitle: Other {i}\n---\nUnrelated page {i}.\n")
+    (root / "topics" / "target.md").write_text(f"---\ntitle: Survey log\n---\n{'Filler text here. ' * 600}\nParcel {NUMBER} noted.\n")
+    found = paths(CortexRetriever(CortexStore(store_path=root)).search(f"{words} {NUMBER}", limit=5))
     assert "topics/target.md" in found[:2]
