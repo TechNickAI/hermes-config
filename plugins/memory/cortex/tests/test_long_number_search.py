@@ -78,3 +78,47 @@ def test_number_gets_priority_without_embeddings(tmp_path):
     (root / "topics" / "target.md").write_text(f"---\ntitle: Survey log\n---\n{'Filler text here. ' * 600}\nParcel {NUMBER} noted.\n")
     found = paths(CortexRetriever(CortexStore(store_path=root)).search(f"{words} {NUMBER}", limit=5))
     assert "topics/target.md" in found[:2]
+
+
+@pytest.fixture
+def crowded(tmp_path):
+    """Twenty pages match the other words by keyword and meaning; one page has the number."""
+    root = tmp_path / "kb"
+    (root / "topics").mkdir(parents=True)
+    for i in range(20):
+        (root / "topics" / f"m{i}.md").write_text(f"---\ntitle: Kitchen measurements {i}\n---\nKitchen measurements and floor plan notes {i}.\n")
+    (root / "topics" / "target.md").write_text(f"---\ntitle: Survey log\n---\n{'Filler text here. ' * 3000}\nParcel {NUMBER} noted.\n")
+    for i in range(200):
+        (root / "topics" / f"other{i}.md").write_text(f"---\ntitle: Other {i}\n---\nUnrelated page {i}.\n")
+    store = CortexStore(store_path=root, embedder=WordEmbedder())
+    store.backfill_embeddings()
+    return CortexRetriever(store)
+
+
+@pytest.mark.parametrize("query", [
+    "kitchen measurements floor plan notes {}",  # words that suit other pages better
+    "kitchen measurements -{}",  # chat ids start with a dash
+    "kitchen measurements ANSWER-LOG-{}",  # joined to a file name
+    "kitchen measurements answer_log_{}.md",
+])
+def test_page_with_a_rare_number_comes_first(crowded, query):
+    assert paths(crowded.search(query.format(NUMBER), limit=5))[0] == "topics/target.md"
+
+
+def test_common_number_leaves_the_choice_to_the_words(tmp_path):
+    root = tmp_path / "kb"
+    (root / "topics").mkdir(parents=True)
+    for i in range(12):
+        (root / "topics" / f"log{i}.md").write_text(f"---\ntitle: Log {i}\n---\nChat {NUMBER} log {i}.\n")
+    (root / "topics" / "reminder.md").write_text(f"---\ntitle: Reminder moved\n---\nReminder moved to chat {NUMBER}.\n")
+    found = paths(CortexRetriever(CortexStore(store_path=root)).search(f"reminder moved {NUMBER}", limit=5))
+    assert found[0] == "topics/reminder.md"
+
+
+def test_dashed_word_does_not_break_keyword_search(tmp_path):
+    root = tmp_path / "kb"
+    (root / "topics").mkdir(parents=True)
+    (root / "topics" / "rental.md").write_text("---\ntitle: Rental\n---\nRules for a short-term rental permit.\n")
+    retriever = CortexRetriever(CortexStore(store_path=root))
+    for query in ("short-term rental permit", "short-term", "-rental"):
+        assert paths(retriever.search(query, limit=5)) == ["topics/rental.md"], query

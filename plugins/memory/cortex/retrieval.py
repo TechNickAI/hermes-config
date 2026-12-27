@@ -107,18 +107,19 @@ def _sanitize_query(q: str, max_tokens: int = 8) -> str:
         if quoted:
             clauses.append(quoted)
 
-    tokens = _TOKEN_RE.findall(q.lower())
     # Long numbers first, so the word cap below never drops one from a long question.
-    tokens.sort(key=lambda t: not _LONG_NUMBER_RE.fullmatch(t))
+    numbers = list(dict.fromkeys(_LONG_NUMBER_RE.findall(q)))
+    tokens = numbers + [t for t in _TOKEN_RE.findall(q.lower()) if t.strip("-'") not in numbers]
     keepers: list[str] = []
     for t in tokens:
         if t in _FTS_STOPWORDS:
             continue
         # FTS5 special chars
-        clean = t.replace('"', '').replace("'", "")
+        clean = t.replace('"', '').replace("'", "").strip("-")
         if not clean:
             continue
-        keepers.append(clean)
+        # Quoted, because a bare dash is FTS5 syntax: "short-term" made the whole query fail.
+        keepers.append(f'"{clean}"')
         if len(keepers) >= max_tokens:
             break
     # Individual words are kept ALONGSIDE the phrase clause, never replaced by
@@ -189,7 +190,12 @@ _TITLE_MAX_BOOST = 0.30
 _SHARED_POOL = 60
 # A long number (parcel, price, record id) names one thing exactly. Other words in the
 # query must not bury the pages that contain it.
-_LONG_NUMBER_RE = re.compile(r"(?<![\w-])\d{7,}(?![\w-])")
+# Digits next to a dash or underscore count too: chat ids start with a dash, and file names
+# join with either.
+_LONG_NUMBER_RE = re.compile(r"(?<![^\W_])\d{7,}(?![^\W_])")
+# Pages with a number this rare go first. A commoner one (a chat id on hundreds of pages)
+# only adds a vote, so the other words still choose between its pages.
+_RARE_NUMBER_PAGES = 5
 
 
 def _content_words(text: str) -> set[str]:
@@ -255,13 +261,13 @@ class CortexRetriever:
         limit: int = 5,
         category: str | None = None,
         snippet_chars: int = 240,
-        must: list[str] | None = None,
+        must: str | None = None,
     ) -> list[dict]:
         fts_q = _sanitize_query(query)
         if not fts_q:
             return []
         if must:
-            fts_q = "(" + " OR ".join(f'"{m}"' for m in must) + f") AND ({fts_q})"
+            fts_q = f'"{must}" AND ({fts_q})'
         # Lower score = better, but a LARGER column weight makes a match there count for MORE.
         # Order: rel_path, title, tags, body.
         sql = """
@@ -428,13 +434,17 @@ class CortexRetriever:
         if callable(vector_search):
             vector_rows = keep(vector_search(query, limit=fetch_limit, category=category))
 
-        exact: list[dict] = []
-        numbers = _LONG_NUMBER_RE.findall(query)
-        if numbers:
-            exact = self._fts_search(query, limit=candidate_limit, category=category,
-                                     snippet_chars=snippet_chars, must=numbers)
-            for rank, row in enumerate(exact, start=1):
+        exact: list[list[dict]] = []
+        rare: set[str] = set()
+        for number in dict.fromkeys(_LONG_NUMBER_RE.findall(query)):
+            rows = self._fts_search(query, limit=candidate_limit, category=category,
+                                    snippet_chars=snippet_chars, must=number)
+            for rank, row in enumerate(rows, start=1):
                 row["_rank"] = rank
+            if rows:
+                exact.append(rows)
+            if len(rows) <= _RARE_NUMBER_PAGES:
+                rare.update(row["rel_path"] for row in rows)
 
         if not exact and (not vector_rows or not fts_rows):
             only = fts_rows or vector_rows
@@ -479,7 +489,10 @@ class CortexRetriever:
 
         add_rows(fts_rows, "fts")
         add_rows(vector_rows, "vector")
-        add_rows(exact, "fts")
+        for rows in exact:
+            add_rows(rows, "fts")
+        for rel in rare:
+            fusion[rel] += 1.0  # above any sum of rank votes
 
         query_words = _content_words(query)
         out: list[dict] = []
